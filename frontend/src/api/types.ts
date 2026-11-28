@@ -41,3 +41,17 @@ export type PageResponse<T> = {
   totalElements: number;
   totalPages: number;
 };
+
+export const MINOR_UNITS: Record<Currency, number> = {
+  EUR: 2,
+  USD: 2,
+  TRY: 2,
+};
+
+export type CreateTransferRequest = {
+  currency: Currency;
+  recipientEmail: string;
+  amount: string;
+  description: string;
+};
+export type CreateTransferResponse = { entryId: string };
