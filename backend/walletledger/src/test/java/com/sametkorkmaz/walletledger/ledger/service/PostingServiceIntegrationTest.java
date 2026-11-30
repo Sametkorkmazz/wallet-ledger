@@ -5,6 +5,7 @@ import com.sametkorkmaz.walletledger.ledger.domain.Account;
 import com.sametkorkmaz.walletledger.ledger.domain.AccountId;
 import com.sametkorkmaz.walletledger.ledger.domain.AccountNotFoundException;
 import com.sametkorkmaz.walletledger.ledger.domain.EntryType;
+import com.sametkorkmaz.walletledger.ledger.domain.ErrorCode;
 import com.sametkorkmaz.walletledger.ledger.domain.Money;
 import com.sametkorkmaz.walletledger.ledger.domain.UserId;
 import com.sametkorkmaz.walletledger.ledger.persistence.AccountStore;
@@ -49,7 +50,6 @@ public class PostingServiceIntegrationTest {
     TransactionTemplate transactionTemplate;
     @Autowired
     IdempotencyStore idempotencyStore;
-
 
     private static LineRequest createLineRequest(UUID accountId, BigDecimal amount) {
         return new LineRequest(AccountId.of(accountId), amount);
@@ -138,5 +138,36 @@ public class PostingServiceIntegrationTest {
             assertThat(jdbcTemplate.queryForObject("SELECT count(*) from idempotency_keys", Integer.class)).isZero();
             assertThat(jdbcTemplate.queryForObject("SELECT count(*) from journal_entries", Integer.class)).isZero();
         }
+
+        @Test
+        void replaysWhenSameKeyAndBodyAreSentTwice() {
+            UUID userId = TestData.insertUser(jdbcTemplate);
+            AccountId from = AccountId.of(TestData.insertAccount(jdbcTemplate, userId));
+            AccountId to = AccountId.of(TestData.insertAccount(jdbcTemplate));
+            UUID key = UUID.randomUUID();
+
+            TransferResult saved = postingService.createTransfer(UserId.of(userId), key, from, to, "10.00", "rent");
+            TransferResult replayed = postingService.createTransfer(UserId.of(userId), key, from, to, "10.00", "rent");
+
+            assertThat(saved.replayed()).isFalse();
+            assertThat(replayed.entryId()).isEqualTo(saved.entryId());
+            assertThat(replayed.replayed()).isTrue();
+            assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM journal_entries where created_by = ?", Integer.class, userId)).isEqualTo(1);
+        }
+
+        @Test
+        void throwsKeyReusedWhenSameKeyIsSentWithDifferentAmount() {
+            UUID userId = TestData.insertUser(jdbcTemplate);
+            AccountId from = AccountId.of(TestData.insertAccount(jdbcTemplate, userId));
+            AccountId to = AccountId.of(TestData.insertAccount(jdbcTemplate));
+            UUID key = UUID.randomUUID();
+
+            postingService.createTransfer(UserId.of(userId), key, from, to, "10.00", "rent");
+            assertThatThrownBy(() -> postingService.createTransfer(UserId.of(userId), key, from, to, "15.00", "rent"))
+                    .isInstanceOfSatisfying(IdempotencyKeyReusedException.class, (e) -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.IDEMPOTENCY_KEY_REUSED));
+
+            assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM journal_entries where created_by = ?", Integer.class, userId)).isEqualTo(1);
+        }
+
     }
 }
