@@ -6,7 +6,9 @@ import com.sametkorkmaz.walletledger.ledger.domain.AccountId;
 import com.sametkorkmaz.walletledger.ledger.domain.AccountNotFoundException;
 import com.sametkorkmaz.walletledger.ledger.domain.EntryType;
 import com.sametkorkmaz.walletledger.ledger.domain.Money;
+import com.sametkorkmaz.walletledger.ledger.domain.UserId;
 import com.sametkorkmaz.walletledger.ledger.persistence.AccountStore;
+import com.sametkorkmaz.walletledger.ledger.persistence.IdempotencyStore;
 import com.sametkorkmaz.walletledger.ledger.persistence.LedgerStore;
 import com.sametkorkmaz.walletledger.ledger.persistence.TestData;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,11 +19,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -38,9 +45,25 @@ public class PostingServiceIntegrationTest {
     AccountStore accountStore;
     @Autowired
     LedgerStore ledgerStore;
+    @Autowired
+    TransactionTemplate transactionTemplate;
+    @Autowired
+    IdempotencyStore idempotencyStore;
+
 
     private static LineRequest createLineRequest(UUID accountId, BigDecimal amount) {
         return new LineRequest(AccountId.of(accountId), amount);
+    }
+
+    private static void awaitOrFail(CountDownLatch latch) {
+        try {
+            if (!latch.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Request A was never released");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     @BeforeEach
@@ -79,6 +102,41 @@ public class PostingServiceIntegrationTest {
             int entries = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM journal_entries", Integer.class);
             assertThat(lines).isZero();
             assertThat(entries).isZero();
+        }
+    }
+
+    @Nested
+    @DisplayName("Idempotency")
+    class Idempotency {
+
+        @Test
+        void returnsInProgressWhenSameKeyIsHeldByAnotherTransaction() throws Exception {
+            UUID userId = TestData.insertUser(jdbcTemplate);
+            AccountId from = AccountId.of(TestData.insertAccount(jdbcTemplate, userId));
+            AccountId to = AccountId.of(TestData.insertAccount(jdbcTemplate));
+            UUID key = UUID.randomUUID();
+            CountDownLatch keyInserted = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            Future<Void> requestA = CompletableFuture.runAsync(() -> {
+                transactionTemplate.executeWithoutResult(status -> {
+                    idempotencyStore.tryInsert(UserId.of(userId), key, "hash-of-request-a");
+                    keyInserted.countDown();
+                    awaitOrFail(release);
+                    status.setRollbackOnly();
+                });
+            });
+
+            try {
+                assertThat(keyInserted.await(5, TimeUnit.SECONDS)).isTrue();
+                assertThatThrownBy(() -> postingService.createTransfer(UserId.of(userId), key, from, to, "10.00", "rent"))
+                        .isInstanceOf(IdempotencyRequestInProgressException.class);
+            } finally {
+                release.countDown();
+            }
+            requestA.get(10, TimeUnit.SECONDS);
+
+            assertThat(jdbcTemplate.queryForObject("SELECT count(*) from idempotency_keys", Integer.class)).isZero();
+            assertThat(jdbcTemplate.queryForObject("SELECT count(*) from journal_entries", Integer.class)).isZero();
         }
     }
 }
