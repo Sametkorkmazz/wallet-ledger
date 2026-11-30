@@ -78,10 +78,10 @@ public record LedgerEntry(String description, EntryType entryType, EntryId rever
             throw new AccountNotFoundException(from.id());
         }
         if (from.currency() != amount.currency() || to.currency() != amount.currency()) {
-            throw new LedgerRuleException(ErrorCode.TRANSFER_CURRENCY_MISMATCH, "Can't do transfers on different currencies.");
+            throw new LedgerRuleException(ErrorCode.TRANSFER_CURRENCY_MISMATCH, "Both accounts must use the same currency");
         }
         if (!amount.isPositive()) {
-            throw new LedgerRuleException(ErrorCode.TRANSFER_AMOUNT_NOT_POSITIVE, "Amounts must be positive (>0) for transfers.");
+            throw new LedgerRuleException(ErrorCode.TRANSFER_AMOUNT_NOT_POSITIVE, "Transfer amount must be greater than zero");
         }
         LedgerLine fromLine = new LedgerLine(from.id(), amount.negate());
         LedgerLine toLine = new LedgerLine(to.id(), amount);

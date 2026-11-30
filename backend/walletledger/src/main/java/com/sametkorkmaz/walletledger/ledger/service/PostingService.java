@@ -66,12 +66,12 @@ public class PostingService {
         try {
             isNewKey = idempotencyStore.tryInsert(userId, idempotencyKey, requestHash);
         } catch (CannotAcquireLockException e) {
-            throw new IdempotencyRequestInProgressException("Idempotency key is still in progress.");
+            throw new IdempotencyRequestInProgressException("A request with this Idempotency-Key is still being processed. Retry later");
         }
         if (!isNewKey) {
             StoredKey storedKey = idempotencyStore.find(userId, idempotencyKey).orElseThrow(IllegalStateException::new);
             if (!storedKey.requestHash().equals(requestHash)) {
-                throw new IdempotencyKeyReusedException("Using same idempotency key for a different request is not allowed");
+                throw new IdempotencyKeyReusedException("This Idempotency-Key was already used with a different request. Use a new key");
             }
             return new TransferResult(storedKey.entryId(), true);
         }
