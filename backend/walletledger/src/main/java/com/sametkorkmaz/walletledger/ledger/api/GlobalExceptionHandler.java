@@ -44,9 +44,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ProblemDetail handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException ex) {
-        log.warn("Invalid value for {}", ex.getName());
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Header " + ex.getName() + " has an invalid value");
-        problemDetail.setTitle("Argument type mismatch");
+        log.warn("Invalid value for parameter {}", ex.getName());
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Parameter " + ex.getName() + " has an invalid value");
+        problemDetail.setTitle("Invalid request parameter");
         problemDetail.setProperty("errorCode", "REQUEST-400-002");
         return problemDetail;
     }
