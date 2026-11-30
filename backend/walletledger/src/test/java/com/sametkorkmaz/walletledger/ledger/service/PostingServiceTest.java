@@ -26,6 +26,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.HttpStatus;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -296,7 +297,6 @@ class PostingServiceTest {
             then(idempotencyStore).should().complete(eq(OWNER), eq(IDEMPOTENCY_KEY), eq(ENTRY_ID), eq(201), anyString());
         }
 
-
         @Test
         void replaysStoredEntryWhenKeyExistsWithSameHash() {
             given(accountStore.findByIds(anyCollection())).willReturn(Map.of(FROM.id(), FROM, TO.id(), TO));
@@ -312,6 +312,18 @@ class PostingServiceTest {
             then(ledgerStore).should(never()).saveEntry(any());
 
             assertThat(result).isEqualTo(new TransferResult(ENTRY_ID, true));
+        }
+
+        @Test
+        void throwsWhenLockTimeoutExceedsOverIdempotencyKeyInsert() {
+            given(accountStore.findByIds(anyCollection())).willReturn(Map.of(FROM.id(), FROM, TO.id(), TO));
+            given(idempotencyStore.tryInsert(any(), any(), any())).willThrow(CannotAcquireLockException.class);
+
+            assertThatThrownBy(() -> postingService.createTransfer(OWNER, IDEMPOTENCY_KEY, FROM.id(), TO.id(), "10.00", "rent"))
+                    .isInstanceOfSatisfying(IdempotencyRequestInProgressException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.IDEMPOTENCY_REQUEST_IN_PROGRESS));
+
+            then(idempotencyStore).should(never()).complete(any(), any(), any(), anyInt(), any());
+            then(ledgerStore).should(never()).saveEntry(any());
         }
 
         @Test

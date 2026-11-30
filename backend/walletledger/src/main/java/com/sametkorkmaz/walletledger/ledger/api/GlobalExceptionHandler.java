@@ -1,12 +1,15 @@
 package com.sametkorkmaz.walletledger.ledger.api;
 
 import com.sametkorkmaz.walletledger.ledger.domain.LedgerRuleException;
+import com.sametkorkmaz.walletledger.ledger.service.ConflictException;
 import com.sametkorkmaz.walletledger.shared.domain.NotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 @Slf4j
@@ -18,6 +21,33 @@ public class GlobalExceptionHandler {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
         problemDetail.setTitle(ex.getErrorCode().getTitle());
         problemDetail.setProperty("errorCode", ex.getErrorCode().getCode());
+        return problemDetail;
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ProblemDetail handleConflict(ConflictException ex) {
+        log.warn("Conflict exception = {}", ex.getMessage());
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problemDetail.setTitle(ex.getErrorCode().getTitle());
+        problemDetail.setProperty("errorCode", ex.getErrorCode().getCode());
+        return problemDetail;
+    }
+
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ProblemDetail handleMissingRequestHeaderException(MissingRequestHeaderException ex) {
+        log.warn("Missing request header {}", ex.getHeaderName());
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Required header " + ex.getHeaderName() + " is missing");
+        problemDetail.setTitle("Missing request header");
+        problemDetail.setProperty("errorCode", "REQUEST-400-001");
+        return problemDetail;
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException ex) {
+        log.warn("Argument type mismatch {}", ex.getName());
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Header " + ex.getName() + " has an invalid value");
+        problemDetail.setTitle("Argument type mismatch");
+        problemDetail.setProperty("errorCode", "REQUEST-400-002");
         return problemDetail;
     }
 

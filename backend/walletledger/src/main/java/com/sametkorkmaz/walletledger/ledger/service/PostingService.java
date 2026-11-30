@@ -14,6 +14,7 @@ import com.sametkorkmaz.walletledger.ledger.persistence.IdempotencyStore;
 import com.sametkorkmaz.walletledger.ledger.persistence.LedgerStore;
 import com.sametkorkmaz.walletledger.ledger.persistence.StoredKey;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,7 +62,12 @@ public class PostingService {
         Map<AccountId, Account> accounts = getAccounts(List.of(from, to));
         Money transferAmount = Money.of(accounts.get(from).currency(), amount);
         String requestHash = TransferFingerprint.hashRequest(from, to, transferAmount, description);
-        boolean isNewKey = idempotencyStore.tryInsert(userId, idempotencyKey, requestHash);
+        boolean isNewKey;
+        try {
+            isNewKey = idempotencyStore.tryInsert(userId, idempotencyKey, requestHash);
+        } catch (CannotAcquireLockException e) {
+            throw new IdempotencyRequestInProgressException("Idempotency key is still in progress.");
+        }
         if (!isNewKey) {
             StoredKey storedKey = idempotencyStore.find(userId, idempotencyKey).orElseThrow(IllegalStateException::new);
             if (!storedKey.requestHash().equals(requestHash)) {

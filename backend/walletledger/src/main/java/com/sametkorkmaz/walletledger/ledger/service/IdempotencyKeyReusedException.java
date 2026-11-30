@@ -1,14 +1,10 @@
 package com.sametkorkmaz.walletledger.ledger.service;
 
 import com.sametkorkmaz.walletledger.ledger.domain.ErrorCode;
-import lombok.Getter;
+import com.sametkorkmaz.walletledger.ledger.domain.LedgerRuleException;
 
-@Getter
-public class IdempotencyKeyReusedException extends RuntimeException {
-    private final ErrorCode errorCode;
-
+public class IdempotencyKeyReusedException extends LedgerRuleException {
     public IdempotencyKeyReusedException(String message) {
-        super(message);
-        this.errorCode = ErrorCode.IDEMPOTENCY_KEY_REUSED;
+        super(ErrorCode.IDEMPOTENCY_KEY_REUSED, message);
     }
 }

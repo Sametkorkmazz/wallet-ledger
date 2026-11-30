@@ -5,6 +5,8 @@ import com.sametkorkmaz.walletledger.ledger.domain.AccountNotFoundException;
 import com.sametkorkmaz.walletledger.ledger.domain.EntryId;
 import com.sametkorkmaz.walletledger.ledger.domain.LedgerRuleException;
 import com.sametkorkmaz.walletledger.ledger.domain.UserId;
+import com.sametkorkmaz.walletledger.ledger.service.IdempotencyKeyReusedException;
+import com.sametkorkmaz.walletledger.ledger.service.IdempotencyRequestInProgressException;
 import com.sametkorkmaz.walletledger.ledger.service.PostingService;
 import com.sametkorkmaz.walletledger.ledger.service.TransferResult;
 import org.junit.jupiter.api.DisplayName;
@@ -86,6 +88,17 @@ class TransferControllerTest {
         }
 
         @Test
+        void returnsNoReplayedHeaderWhenRequestIsNew() throws IOException {
+            given(postingService.createTransfer(any(), any(), any(), any(), any(), any())).willReturn(new TransferResult(EntryId.of(ENTRY), false));
+
+            MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer.json"));
+
+            assertThat(result).hasStatus(HttpStatus.CREATED);
+            assertThat(result).headers().doesNotContainHeader("Idempotent-Replayed");
+            assertThat(result).bodyJson().extractingPath("$.entryId").isEqualTo(ENTRY.toString());
+        }
+
+        @Test
         void returnsReplayedTrueWith201WhenSameRequest() throws IOException {
             given(postingService.createTransfer(any(), any(), any(), any(), any(), any())).willReturn(new TransferResult(EntryId.of(ENTRY), true));
 
@@ -97,14 +110,51 @@ class TransferControllerTest {
         }
 
         @Test
-        void returnsNoReplayedHeaderWhenRequestIsNew() throws IOException {
-            given(postingService.createTransfer(any(), any(), any(), any(), any(), any())).willReturn(new TransferResult(EntryId.of(ENTRY), false));
+        void returns400WhenUserHeaderIsMissing() throws IOException {
+            MvcTestResult result = mvc.post().uri("/api/v1/transfers")
+                    .header("Idempotency-Key", IDEMPOTENCY_KEY)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(readRequest("create-transfer.json"))
+                    .exchange();
 
-            MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer.json"));
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("REQUEST-400-001");
+        }
 
-            assertThat(result).hasStatus(HttpStatus.CREATED);
-            assertThat(result).headers().doesNotContainHeader("Idempotent-Replayed");
-            assertThat(result).bodyJson().extractingPath("$.entryId").isEqualTo(ENTRY.toString());
+        @Test
+        void returns400WhenUserIdIsNotUuid() throws IOException {
+            MvcTestResult result = postTransfer("abc", readRequest("create-transfer.json"));
+
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        }
+
+        @Test
+        void returns400WhenIdempotentHeaderIsMissing() throws IOException {
+            MvcTestResult result = mvc.post().uri("/api/v1/transfers")
+                    .header("X-User-Id", USER)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(readRequest("create-transfer.json"))
+                    .exchange();
+
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("REQUEST-400-001");
+        }
+
+        @Test
+        void returns400WhenIdempotencyKeyIsNotUUID() throws IOException {
+            MvcTestResult result = mvc.post().uri("/api/v1/transfers")
+                    .header("X-User-Id", USER)
+                    .header("Idempotency-Key", "abc")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(readRequest("create-transfer.json"))
+                    .exchange();
+
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("REQUEST-400-002");
+            assertThat(result).bodyJson().extractingPath("$.detail").asString().doesNotContain("java.");
         }
 
         @Test
@@ -131,42 +181,31 @@ class TransferControllerTest {
         }
 
         @Test
-        void returns400WhenUserIdIsNotUuid() throws IOException {
-            MvcTestResult result = postTransfer("abc", readRequest("create-transfer.json"));
+        void returns404WhenAccountIsUnknown() throws IOException {
+            given(postingService.createTransfer(any(), any(), any(), any(), any(), any()))
+                    .willThrow(new AccountNotFoundException(AccountId.of(TO)));
 
-            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer.json"));
+
+            assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+            assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("LEDGER-404-001");
         }
 
         @Test
-        void returns400WhenIdempotencyKeyIsNotUuid() throws IOException {
-            MvcTestResult result = postTransfer(USER.toString(), "abc", readRequest("create-transfer.json"));
+        void returns409WhenIdempotencyRequestInProgress() throws IOException {
+            given(postingService.createTransfer(any(), any(), any(), any(), any(), any()))
+                    .willThrow(new IdempotencyRequestInProgressException("Idempotency key is in progress"));
 
-            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer.json"));
+
+            assertThat(result).hasStatus(HttpStatus.CONFLICT);
+            assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("LEDGER-409-001");
         }
 
         @Test
-        void returns400WhenUserIdIsMissing() throws IOException {
-            MvcTestResult result = mvc.post().uri("/api/v1/transfers")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(readRequest("create-transfer.json"))
-                    .exchange();
-
-            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
-        }
-
-        @Test
-        void returns400WhenIdempotencyKeyIsMissing() throws IOException {
-            MvcTestResult result = mvc.post().uri("/api/v1/transfers")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .header("X-User-Id", USER)
-                    .content(readRequest("create-transfer.json"))
-                    .exchange();
-
-            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
-        }
-
-        @Test
-        void returns422ProblemWithErrorCodeWhenLedgerRuleIsBroken() throws IOException {
+        void returns422WhenLedgerRuleIsBroken() throws IOException {
             given(postingService.createTransfer(any(), any(), any(), any(), any(), any()))
                     .willThrow(new LedgerRuleException("Entry does not balance for EUR"));
 
@@ -179,15 +218,15 @@ class TransferControllerTest {
         }
 
         @Test
-        void returns404ProblemWithErrorCodeWhenAccountIsUnknown() throws IOException {
+        void returns422WhenIdempotencyKeyIsReused() throws IOException {
             given(postingService.createTransfer(any(), any(), any(), any(), any(), any()))
-                    .willThrow(new AccountNotFoundException(AccountId.of(TO)));
+                    .willThrow(new IdempotencyKeyReusedException("Idempotency key is reused = " + IDEMPOTENCY_KEY));
 
             MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer.json"));
 
-            assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+            assertThat(result).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
             assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
-            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("LEDGER-404-001");
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("LEDGER-422-020");
         }
     }
 }
