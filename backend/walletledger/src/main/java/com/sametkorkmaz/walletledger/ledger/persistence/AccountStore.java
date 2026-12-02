@@ -25,6 +25,15 @@ public class AccountStore {
                         this::toAccount));
     }
 
+    /**
+     * Intended for a handful of ids; chunk callers if you need thousands
+     */
+    public Map<AccountId, Account> findByIdsLock(Collection<AccountId> ids) {
+        return accountRepository.findAllByIdWithLock(ids.stream().map(AccountId::value).toList())
+                .stream().collect(Collectors.toMap(account -> AccountId.of(account.getId()),
+                        this::toAccount));
+    }
+
     public Account getByIdOrThrow(AccountId accountId) {
         AccountEntity accountEntity = accountRepository.findById(accountId.value()).orElseThrow(() -> new AccountNotFoundException(accountId));
         return toAccount(accountEntity);
