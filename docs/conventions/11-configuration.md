@@ -12,7 +12,7 @@ application-<env>.yml    ← only what differs in that environment
 ## What goes where
 | Value | Where |
 |---|---|
-| Same everywhere (Jackson, paging limits, batch size) | `application.yml` |
+| Same everywhere (Jackson, paging limits, batch size, DB `lock_timeout`) | `application.yml` |
 | Differs per environment, not secret (log level, flags, timeouts) | `application-<env>.yml` |
 | Hosts, URLs | Environment variable: `${DB_HOST}` |
 | **Secrets** | **Secret store only** (e.g. AWS Secrets Manager) → environment variable |
