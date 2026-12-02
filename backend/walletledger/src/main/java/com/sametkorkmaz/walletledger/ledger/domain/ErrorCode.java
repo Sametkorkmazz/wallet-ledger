@@ -10,6 +10,7 @@ public enum ErrorCode {
     TRANSFER_CURRENCY_MISMATCH("LEDGER-422-011", "Currency mismatch"),
     TRANSFER_AMOUNT_NOT_POSITIVE("LEDGER-422-012", "Amount must be positive"),
     IDEMPOTENCY_KEY_REUSED("LEDGER-422-020", "Idempotency key reused with a different request"),
+    INSUFFICIENT_FUNDS("LEDGER-422-030", "Insufficient funds for transfer"),
     IDEMPOTENCY_REQUEST_IN_PROGRESS("LEDGER-409-001", "Request still in progress");
 
     private final String code;

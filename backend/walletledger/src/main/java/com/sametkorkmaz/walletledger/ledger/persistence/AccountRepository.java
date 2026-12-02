@@ -12,5 +12,5 @@ interface AccountRepository extends JpaRepository<AccountEntity, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from AccountEntity a where a.id in :list order by a.id")
-    List<AccountEntity> findAllByIdWithLock(List<UUID> list);
+    List<AccountEntity> lockByIds(List<UUID> list);
 }

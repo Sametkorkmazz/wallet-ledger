@@ -2,6 +2,7 @@ package com.sametkorkmaz.walletledger.ledger.persistence;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 public final class TestData {
@@ -27,6 +28,22 @@ public final class TestData {
 
     public static UUID insertAccount(JdbcTemplate jdbcTemplate, UUID userId) {
         return jdbcTemplate.queryForObject("INSERT INTO accounts (user_id, currency) VALUES  (?,'EUR') RETURNING id", UUID.class, userId);
+    }
+
+    public static void insertTopUp(JdbcTemplate jdbcTemplate, UUID accountId, String amount) {
+        UUID topUp;
+        if (jdbcTemplate.queryForObject("SELECT count(*) FROM accounts WHERE user_id IS NULL AND currency = 'EUR'", Integer.class) == 0) {
+            topUp = insertAccount(jdbcTemplate, null);
+        } else {
+            topUp = jdbcTemplate.queryForObject("SELECT id FROM accounts WHERE user_id IS NULL AND currency = 'EUR'", UUID.class);
+        }
+
+        UUID entryId = jdbcTemplate.queryForObject("INSERT INTO journal_entries (description, entry_type) VALUES  " +
+                "('TOP_UP','TOP_UP') RETURNING id", UUID.class);
+        jdbcTemplate.update("INSERT INTO journal_lines (account_id, entry_id, amount) VALUES  " +
+                "(?, ?, ?)", accountId, entryId, new BigDecimal(amount));
+        jdbcTemplate.update("INSERT INTO journal_lines (account_id, entry_id, amount) VALUES  " +
+                "(?, ?, ?)", topUp, entryId, new BigDecimal(amount).negate());
     }
 
     public static UUID insertEntry(JdbcTemplate jdbcTemplate) {

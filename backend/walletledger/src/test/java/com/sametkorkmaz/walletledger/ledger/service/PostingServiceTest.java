@@ -282,6 +282,7 @@ class PostingServiceTest {
         void savesTransferEntryWhenRequestIsValidAndKeyIsNew() {
             given(accountStore.findByIds(anyCollection())).willReturn(Map.of(FROM.id(), FROM, TO.id(), TO));
             given(idempotencyStore.tryInsert(any(), any(), any())).willReturn(true);
+            given(ledgerStore.balanceOf(FROM)).willReturn(Money.of(Currency.EUR, "50.00"));
             given(ledgerStore.saveEntry(any())).willReturn(ENTRY_ID);
 
             ArgumentCaptor<LedgerEntry> captor = ArgumentCaptor.forClass(LedgerEntry.class);
@@ -353,9 +354,22 @@ class PostingServiceTest {
         }
 
         @Test
+        void throwsInsufficientFundsWhenBalanceIsOneCentShort() {
+            given(accountStore.findByIds(anyCollection())).willReturn(Map.of(FROM.id(), FROM, TO.id(), TO));
+            given(idempotencyStore.tryInsert(any(), any(), any())).willReturn(true);
+            given(ledgerStore.balanceOf(FROM)).willReturn(Money.of(Currency.EUR, "10.00"));
+
+            assertThatThrownBy(() -> postingService.createTransfer(OWNER, IDEMPOTENCY_KEY, FROM.id(), TO.id(), "10.01", "rent"))
+                    .isInstanceOfSatisfying(InsufficientFundsException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INSUFFICIENT_FUNDS));
+
+            then(ledgerStore).should(never()).saveEntry(any());
+        }
+
+        @Test
         void throwsDuplicateAccountWhenFromEqualsTo() {
             given(accountStore.findByIds(anyCollection())).willReturn(Map.of(FROM.id(), FROM));
             given(idempotencyStore.tryInsert(any(), any(), any())).willReturn(true);
+            given(ledgerStore.balanceOf(FROM)).willReturn(Money.of(Currency.EUR, "50.00"));
             assertThatThrownBy(() -> postingService.createTransfer(OWNER, IDEMPOTENCY_KEY, FROM.id(), FROM.id(), "10.00", "rent"))
                     .isInstanceOfSatisfying(LedgerRuleException.class,
                             e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.LEDGER_RULE_VIOLATED));

@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
@@ -57,7 +58,7 @@ public class PostingService {
         return ledgerStore.saveEntry(entry).value();
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TransferResult createTransfer(UserId userId, UUID idempotencyKey, AccountId from, AccountId to, String amount, String description) {
         Map<AccountId, Account> accounts = getAccounts(List.of(from, to));
         Money transferAmount = Money.of(accounts.get(from).currency(), amount);
@@ -74,6 +75,13 @@ public class PostingService {
                 throw new IdempotencyKeyReusedException("This Idempotency-Key was already used with a different request. Use a new key");
             }
             return new TransferResult(storedKey.entryId(), true);
+        }
+        List<AccountId> userAccountIds = accounts.values().stream()
+                .filter(Account::isUserAccount).map(Account::id).toList();
+        accountStore.lockByIds(userAccountIds);
+        Money balance = ledgerStore.balanceOf(accounts.get(from));
+        if (balance.subtract(transferAmount).isNegative()) {
+            throw new InsufficientFundsException("Insufficient funds for transfer");
         }
         LedgerEntry entry = LedgerEntry.transfer(userId, accounts.get(from), accounts.get(to), transferAmount, description);
         EntryId entryId = ledgerStore.saveEntry(entry);

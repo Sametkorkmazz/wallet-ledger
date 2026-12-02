@@ -4,6 +4,7 @@ import com.sametkorkmaz.walletledger.TestcontainersConfiguration;
 import com.sametkorkmaz.walletledger.ledger.domain.Account;
 import com.sametkorkmaz.walletledger.ledger.domain.AccountId;
 import com.sametkorkmaz.walletledger.ledger.domain.AccountNotFoundException;
+import com.sametkorkmaz.walletledger.ledger.domain.Currency;
 import com.sametkorkmaz.walletledger.ledger.domain.EntryType;
 import com.sametkorkmaz.walletledger.ledger.domain.ErrorCode;
 import com.sametkorkmaz.walletledger.ledger.domain.Money;
@@ -26,8 +27,11 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
@@ -143,6 +147,7 @@ public class PostingServiceIntegrationTest {
         void replaysWhenSameKeyAndBodyAreSentTwice() {
             UUID userId = TestData.insertUser(jdbcTemplate);
             AccountId from = AccountId.of(TestData.insertAccount(jdbcTemplate, userId));
+            TestData.insertTopUp(jdbcTemplate, from.value(), "50.00");
             AccountId to = AccountId.of(TestData.insertAccount(jdbcTemplate));
             UUID key = UUID.randomUUID();
 
@@ -159,6 +164,7 @@ public class PostingServiceIntegrationTest {
         void throwsKeyReusedWhenSameKeyIsSentWithDifferentAmount() {
             UUID userId = TestData.insertUser(jdbcTemplate);
             AccountId from = AccountId.of(TestData.insertAccount(jdbcTemplate, userId));
+            TestData.insertTopUp(jdbcTemplate, from.value(), "50.00");
             AccountId to = AccountId.of(TestData.insertAccount(jdbcTemplate));
             UUID key = UUID.randomUUID();
 
@@ -168,6 +174,73 @@ public class PostingServiceIntegrationTest {
 
             assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM journal_entries where created_by = ?", Integer.class, userId)).isEqualTo(1);
         }
+    }
 
+    @Nested
+    @DisplayName("Overdraft")
+    class Overdraft {
+
+        @Test
+        void allowsTransferThatLeavesBalanceAtExactlyZero() {
+            UUID userId = TestData.insertUser(jdbcTemplate);
+            AccountId from = AccountId.of(TestData.insertAccount(jdbcTemplate, userId));
+            TestData.insertTopUp(jdbcTemplate, from.value(), "10.00");
+            AccountId to = AccountId.of(TestData.insertAccount(jdbcTemplate));
+            UUID key = UUID.randomUUID();
+
+            postingService.createTransfer(UserId.of(userId), key, from, to, "10.00", "rent");
+
+            assertThat(ledgerStore.balanceOf(new Account(from, UserId.of(userId), Currency.EUR))).isEqualTo(Money.of(Currency.EUR, "0.00"));
+        }
+
+        @Test
+        void rejectsTransferThatOverdrawsByOneCentAndSavesNothing() {
+            UUID userId = TestData.insertUser(jdbcTemplate);
+            AccountId from = AccountId.of(TestData.insertAccount(jdbcTemplate, userId));
+            TestData.insertTopUp(jdbcTemplate, from.value(), "10.00");
+            AccountId to = AccountId.of(TestData.insertAccount(jdbcTemplate));
+            UUID key = UUID.randomUUID();
+            UUID key2 = UUID.randomUUID();
+
+            postingService.createTransfer(UserId.of(userId), key, from, to, "10.00", "rent");
+            assertThatThrownBy(() -> postingService.createTransfer(UserId.of(userId), key2, from, to, "10.01", "rent"))
+                    .isInstanceOfSatisfying(InsufficientFundsException.class, (e) -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INSUFFICIENT_FUNDS));
+
+            assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM journal_entries where created_by = ?", Integer.class, userId)).isEqualTo(1);
+            assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM idempotency_keys", Integer.class)).isEqualTo(1);
+        }
+
+        @Test
+        void letsOnlyOneOfTwoConcurrentTransfersOverdrawingTheSameAccountSucceed() throws Exception {
+            UUID userId = TestData.insertUser(jdbcTemplate);
+            AccountId from = AccountId.of(TestData.insertAccount(jdbcTemplate, userId));
+            TestData.insertTopUp(jdbcTemplate, from.value(), "100.00");
+            AccountId to = AccountId.of(TestData.insertAccount(jdbcTemplate));
+            CountDownLatch start = new CountDownLatch(1);
+
+            Callable<Boolean> transfer80 = () -> {
+                start.await();
+                try {
+                    postingService.createTransfer(UserId.of(userId), UUID.randomUUID(), from, to, "80.00", "rent");
+                    return true;
+                } catch (InsufficientFundsException e) {
+                    return false;
+                }
+            };
+
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            try {
+                Future<Boolean> a = pool.submit(transfer80);
+                Future<Boolean> b = pool.submit(transfer80);
+                start.countDown();
+                List<Boolean> results = List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS));
+                assertThat(results).containsExactlyInAnyOrder(true, false);
+                assertThat(ledgerStore.balanceOf(new Account(from, UserId.of(userId), Currency.EUR))).isEqualTo(Money.of(Currency.EUR, "20.00"));
+                assertThat(jdbcTemplate.queryForObject("SELECT COALESCE(SUM(amount), 0) FROM journal_lines", BigDecimal.class)).isZero();
+            } finally {
+                pool.shutdownNow();
+            }
+
+        }
     }
 }
