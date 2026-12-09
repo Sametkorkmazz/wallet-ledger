@@ -14,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -124,6 +125,7 @@ class LedgerSchemaTest {
 
     @Nested
     @DisplayName("Journal lines table")
+    @Transactional
     class JournalLinesTable {
         private void insertLedgerLine(UUID accountId, UUID entryId, int amount) {
             jdbcTemplate.update("INSERT INTO journal_lines (account_id, entry_id, amount) VALUES (?,?,?)",

@@ -10,7 +10,11 @@ public final class TestData {
     }
 
     public static void cleanTables(JdbcTemplate jdbcTemplate) {
-        jdbcTemplate.execute("TRUNCATE idempotency_keys, journal_lines, journal_entries, accounts, users");
+        jdbcTemplate.execute("""
+                SET session_replication_role = replica;
+                TRUNCATE idempotency_keys, journal_lines, journal_entries, accounts, users;
+                SET session_replication_role = origin;
+                """);
     }
 
     public static UUID insertUser(JdbcTemplate jdbcTemplate) {
@@ -40,10 +44,10 @@ public final class TestData {
 
         UUID entryId = jdbcTemplate.queryForObject("INSERT INTO journal_entries (description, entry_type) VALUES  " +
                 "('TOP_UP','TOP_UP') RETURNING id", UUID.class);
-        jdbcTemplate.update("INSERT INTO journal_lines (account_id, entry_id, amount) VALUES  " +
-                "(?, ?, ?)", accountId, entryId, new BigDecimal(amount));
-        jdbcTemplate.update("INSERT INTO journal_lines (account_id, entry_id, amount) VALUES  " +
-                "(?, ?, ?)", topUp, entryId, new BigDecimal(amount).negate());
+        jdbcTemplate.update("""
+                INSERT INTO journal_lines (account_id, entry_id, amount) VALUES
+                (?, ?, ?), (?,?,?)
+                """, accountId, entryId, new BigDecimal(amount), topUp, entryId, new BigDecimal(amount).negate());
     }
 
     public static UUID insertEntry(JdbcTemplate jdbcTemplate) {
