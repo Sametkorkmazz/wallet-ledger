@@ -15,11 +15,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.CannotCreateTransactionException;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -227,6 +230,30 @@ class TransferControllerTest {
             assertThat(result).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
             assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
             assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("LEDGER-422-020");
+        }
+
+        @Test
+        void returns503WhenCanNotAcquireLock() throws IOException {
+            given(postingService.createTransfer(any(), any(), any(), any(), any(), any()))
+                    .willThrow(new CannotAcquireLockException("Can not acquire lock"));
+            MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer.json"));
+
+            assertThat(result).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
+            assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+            assertThat(result).headers().hasValue(HttpHeaders.RETRY_AFTER, "1");
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("LEDGER-503-001");
+        }
+
+        @Test
+        void returns503WhenCanNotCreateTransaction() throws IOException {
+            given(postingService.createTransfer(any(), any(), any(), any(), any(), any()))
+                    .willThrow(new CannotCreateTransactionException("Can not create transaction"));
+            MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer.json"));
+
+            assertThat(result).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
+            assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+            assertThat(result).headers().hasValue(HttpHeaders.RETRY_AFTER, "1");
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("LEDGER-503-001");
         }
     }
 }
