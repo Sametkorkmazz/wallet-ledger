@@ -39,15 +39,13 @@ public class PostingService {
     private final IdempotencyStore idempotencyStore;
     private final ObjectMapper objectMapper;
 
-    @Transactional
+    /**
+     * Internal posting with no idempotency check. Client-facing operations need their own idempotent method (ADR 2).
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public UUID postLedger(String description, EntryType entryType, List<LineRequest> lineRequests) {
         Set<AccountId> accountIds = lineRequests.stream().map(LineRequest::accountId).collect(Collectors.toSet());
         Map<AccountId, Account> accounts = getAccounts(accountIds);
-        Set<AccountId> missingIds = new HashSet<>(accountIds);
-        missingIds.removeAll(accounts.keySet());
-        if (!missingIds.isEmpty()) {
-            throw new AccountNotFoundException(missingIds);
-        }
         List<LedgerLine> lines = new ArrayList<>();
         for (LineRequest lineRequest : lineRequests) {
             LedgerLine line = new LedgerLine(lineRequest.accountId(),
@@ -55,6 +53,7 @@ public class PostingService {
             lines.add(line);
         }
         LedgerEntry entry = LedgerEntry.of(description, entryType, null, lines);
+        lockAndCheckFunds(accounts, entry.lines());
         return ledgerStore.saveEntry(entry).value();
     }
 
@@ -76,17 +75,27 @@ public class PostingService {
             }
             return new TransferResult(storedKey.entryId(), true);
         }
-        List<AccountId> userAccountIds = accounts.values().stream()
-                .filter(Account::isUserAccount).map(Account::id).toList();
-        accountStore.lockByIds(userAccountIds);
-        Money balance = ledgerStore.balanceOf(accounts.get(from));
-        if (balance.subtract(transferAmount).isNegative()) {
-            throw new InsufficientFundsException("Insufficient funds for transfer");
-        }
         LedgerEntry entry = LedgerEntry.transfer(userId, accounts.get(from), accounts.get(to), transferAmount, description);
+        lockAndCheckFunds(accounts, entry.lines());
         EntryId entryId = ledgerStore.saveEntry(entry);
         idempotencyStore.complete(userId, idempotencyKey, entryId, HttpStatus.CREATED.value(), objectMapper.writeValueAsString(Map.of("entryId", entryId.value())));
         return new TransferResult(entryId, false);
+    }
+
+    private void lockAndCheckFunds(Map<AccountId, Account> accounts, List<LedgerLine> lines) {
+        List<AccountId> userAccountIds = accounts.values().stream()
+                .filter(Account::isUserAccount).map(Account::id).toList();
+        accountStore.lockByIds(userAccountIds);
+        for (LedgerLine line : lines) {
+            Account account = accounts.get(line.accountId());
+            if (!account.isUserAccount() || line.amount().isPositive()) {
+                continue;
+            }
+            Money balance = ledgerStore.balanceOf(account);
+            if (balance.add(line.amount()).isNegative()) {
+                throw new InsufficientFundsException("Insufficient funds");
+            }
+        }
     }
 
     private Map<AccountId, Account> getAccounts(Collection<AccountId> ids) {

@@ -82,6 +82,7 @@ public class PostingServiceIntegrationTest {
         void savesEntryAndAllLinesTogether() {
             UUID account1 = TestData.insertAccount(jdbcTemplate);
             UUID account2 = TestData.insertAccount(jdbcTemplate);
+            TestData.insertTopUp(jdbcTemplate, account2, "150.00");
             Map<AccountId, Account> accounts = accountStore.findByIds(List.of(AccountId.of(account1), AccountId.of(account2)));
             LineRequest lineRequest1 = createLineRequest(account1, new BigDecimal("100"));
             LineRequest lineRequest2 = createLineRequest(account2, new BigDecimal("-100"));
@@ -92,7 +93,7 @@ public class PostingServiceIntegrationTest {
             Money line1Balance = ledgerStore.balanceOf(accounts.get(AccountId.of(account1)));
             Money line2Balance = ledgerStore.balanceOf(accounts.get(AccountId.of(account2)));
             assertThat(line1Balance).isEqualTo(Money.of(accounts.get(AccountId.of(account1)).currency(), "100"));
-            assertThat(line2Balance).isEqualTo(Money.of(accounts.get(AccountId.of(account2)).currency(), "-100"));
+            assertThat(line2Balance).isEqualTo(Money.of(accounts.get(AccountId.of(account2)).currency(), "50"));
         }
 
         @Test
@@ -191,6 +192,17 @@ public class PostingServiceIntegrationTest {
             postingService.createTransfer(UserId.of(userId), key, from, to, "10.00", "rent");
 
             assertThat(ledgerStore.balanceOf(new Account(from, UserId.of(userId), Currency.EUR))).isEqualTo(Money.of(Currency.EUR, "0.00"));
+        }
+
+        @Test
+        void allowsTopUpThatTakesExternalAccountNegative() {
+            UUID userId = TestData.insertUser(jdbcTemplate);
+            AccountId to = AccountId.of(TestData.insertAccount(jdbcTemplate, userId));
+            AccountId external = AccountId.of(TestData.insertAccount(jdbcTemplate, null));
+            postingService.postLedger("top up", EntryType.TOP_UP, List.of(createLineRequest(external.value(), new BigDecimal("-100.00")),
+                    createLineRequest(to.value(), new BigDecimal("100.00"))));
+            assertThat(ledgerStore.balanceOf(new Account(external, null, Currency.EUR))).isEqualTo(Money.of(Currency.EUR, "-100.00"));
+            assertThat(ledgerStore.balanceOf(new Account(to, UserId.of(userId), Currency.EUR))).isEqualTo(Money.of(Currency.EUR, "100.00"));
         }
 
         @Test
