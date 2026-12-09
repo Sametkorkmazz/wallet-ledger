@@ -67,7 +67,11 @@ public record Money(Currency currency, BigDecimal amount) {
     }
 
     public boolean isPositive() {
-        return BigDecimal.ZERO.compareTo(amount) < 0;
+        return amount.compareTo(BigDecimal.ZERO) > 0;
+    }
+
+    public boolean isNegative() {
+        return amount.compareTo(BigDecimal.ZERO) < 0;
     }
 
     private void checkSameCurrency(Money money) {

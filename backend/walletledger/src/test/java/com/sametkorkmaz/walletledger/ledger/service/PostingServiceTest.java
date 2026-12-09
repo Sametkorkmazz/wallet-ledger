@@ -92,9 +92,13 @@ class PostingServiceTest {
             Account account4 = createAccount(Currency.USD);
             List<LineRequest> lines = Stream.concat(createLineRequests(account2, account1, "10").stream(),
                     createLineRequests(account3, account4, "30").stream()).toList();
+
             given(accountStore.findByIds(Set.of(account1.id(), account2.id(), account3.id(), account4.id())))
                     .willReturn(Map.of(account1.id(), account1, account2.id(), account2, account3.id(), account3, account4.id(), account4));
             given(ledgerStore.saveEntry(any(LedgerEntry.class))).willReturn(EntryId.of(UUID.randomUUID()));
+            given(ledgerStore.balanceOf(account2)).willReturn(Money.of(Currency.EUR, "20"));
+            given(ledgerStore.balanceOf(account3)).willReturn(Money.of(Currency.USD, "40"));
+
             postingService.postLedger("TEST", EntryType.TRANSFER, lines);
             ArgumentCaptor<LedgerEntry> ledgerEntryArgumentCaptor = ArgumentCaptor.forClass(LedgerEntry.class);
             then(ledgerStore).should().saveEntry(ledgerEntryArgumentCaptor.capture());
@@ -112,6 +116,8 @@ class PostingServiceTest {
             given(accountStore.findByIds(Set.of(account1.id(), account2.id())))
                     .willReturn(Map.of(account1.id(), account1, account2.id(), account2));
             given(ledgerStore.saveEntry(any(LedgerEntry.class))).willReturn(EntryId.of(UUID.randomUUID()));
+            given(ledgerStore.balanceOf(account2)).willReturn(Money.of(Currency.EUR, "20"));
+
             postingService.postLedger("TEST", EntryType.TOP_UP, lines);
             ArgumentCaptor<LedgerEntry> ledgerEntryArgumentCaptor = ArgumentCaptor.forClass(LedgerEntry.class);
             then(ledgerStore).should().saveEntry(ledgerEntryArgumentCaptor.capture());
@@ -126,7 +132,9 @@ class PostingServiceTest {
             List<LineRequest> lines = createLineRequests(account2, account1, "10");
             given(accountStore.findByIds(anyCollection())).willReturn(Map.of(account1.id(), account1, account2.id(), account2));
             UUID savedEntryId = UUID.randomUUID();
+            given(ledgerStore.balanceOf(account2)).willReturn(Money.of(Currency.EUR, "20"));
             given(ledgerStore.saveEntry(any(LedgerEntry.class))).willReturn(EntryId.of(savedEntryId));
+
             UUID response = postingService.postLedger("TEST", EntryType.TRANSFER, lines);
             assertThat(response).isEqualTo(savedEntryId);
         }
@@ -249,12 +257,27 @@ class PostingServiceTest {
         }
 
         @Test
+        void throwsOverdrawnAccount() {
+            Account account1 = createAccount(Currency.EUR);
+            Account account2 = createAccount(Currency.EUR);
+            LineRequest lineRequest1 = createLineRequest(account1.id(), new BigDecimal("10.00"));
+            LineRequest lineRequest2 = createLineRequest(account2.id(), new BigDecimal("-10.00"));
+            given(accountStore.findByIds(Set.of(account1.id(), account2.id())))
+                    .willReturn(Map.of(account1.id(), account1, account2.id(), account2));
+            given(ledgerStore.balanceOf(account2)).willReturn(Money.of(Currency.EUR, "9.00"));
+            assertThatThrownBy(() -> postingService.postLedger("TEST", EntryType.TRANSFER, List.of(lineRequest1, lineRequest2)))
+                    .isInstanceOfSatisfying(InsufficientFundsException.class, (e) -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INSUFFICIENT_FUNDS));
+            then(ledgerStore).should(never()).saveEntry(any(LedgerEntry.class));
+        }
+
+        @Test
         void throwsNonDomainExceptionUnwrapped() {
             Account account1 = createAccount(Currency.EUR);
             Account account2 = createAccount(Currency.EUR);
             List<LineRequest> lines = createLineRequests(account2, account1, "10");
             given(accountStore.findByIds(anyCollection()))
                     .willReturn(Map.of(account1.id(), account1, account2.id(), account2));
+            given(ledgerStore.balanceOf(account2)).willReturn(Money.of(Currency.EUR, "20"));
             given(ledgerStore.saveEntry(any())).willThrow(new IllegalArgumentException("bug"));
             assertThatThrownBy(() -> postingService.postLedger("TEST", EntryType.TRANSFER, lines))
                     .isInstanceOf(IllegalArgumentException.class)
@@ -282,6 +305,7 @@ class PostingServiceTest {
         void savesTransferEntryWhenRequestIsValidAndKeyIsNew() {
             given(accountStore.findByIds(anyCollection())).willReturn(Map.of(FROM.id(), FROM, TO.id(), TO));
             given(idempotencyStore.tryInsert(any(), any(), any())).willReturn(true);
+            given(ledgerStore.balanceOf(FROM)).willReturn(Money.of(Currency.EUR, "50.00"));
             given(ledgerStore.saveEntry(any())).willReturn(ENTRY_ID);
 
             ArgumentCaptor<LedgerEntry> captor = ArgumentCaptor.forClass(LedgerEntry.class);
@@ -349,6 +373,18 @@ class PostingServiceTest {
                     .isInstanceOfSatisfying(AccountNotFoundException.class,
                             e -> assertThat(e.getCode()).isEqualTo("LEDGER-404-001"));
             then(idempotencyStore).shouldHaveNoInteractions();
+            then(ledgerStore).should(never()).saveEntry(any());
+        }
+
+        @Test
+        void throwsInsufficientFundsWhenBalanceIsOneCentShort() {
+            given(accountStore.findByIds(anyCollection())).willReturn(Map.of(FROM.id(), FROM, TO.id(), TO));
+            given(idempotencyStore.tryInsert(any(), any(), any())).willReturn(true);
+            given(ledgerStore.balanceOf(FROM)).willReturn(Money.of(Currency.EUR, "10.00"));
+
+            assertThatThrownBy(() -> postingService.createTransfer(OWNER, IDEMPOTENCY_KEY, FROM.id(), TO.id(), "10.01", "rent"))
+                    .isInstanceOfSatisfying(InsufficientFundsException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INSUFFICIENT_FUNDS));
+
             then(ledgerStore).should(never()).saveEntry(any());
         }
 

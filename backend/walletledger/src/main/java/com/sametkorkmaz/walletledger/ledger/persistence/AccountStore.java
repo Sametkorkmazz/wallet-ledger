@@ -8,7 +8,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Component
@@ -23,6 +25,18 @@ public class AccountStore {
         return accountRepository.findAllById(ids.stream().map(AccountId::value).toList())
                 .stream().collect(Collectors.toMap(account -> AccountId.of(account.getId()),
                         this::toAccount));
+    }
+
+    /**
+     * Intended for a handful of accounts; chunk callers if you need thousands.
+     * Must be called inside a service transaction; locks are held until commit.
+     */
+    public void lockByIds(Collection<AccountId> ids) {
+        List<UUID> uuids = ids.stream().map(AccountId::value).toList();
+        if (uuids.isEmpty()) {
+            return;
+        }
+        accountRepository.lockByIds(uuids);
     }
 
     public Account getByIdOrThrow(AccountId accountId) {

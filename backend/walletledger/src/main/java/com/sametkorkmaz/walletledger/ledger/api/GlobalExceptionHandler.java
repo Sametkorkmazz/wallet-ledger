@@ -1,12 +1,17 @@
 package com.sametkorkmaz.walletledger.ledger.api;
 
+import com.sametkorkmaz.walletledger.ledger.domain.ErrorCode;
 import com.sametkorkmaz.walletledger.ledger.domain.LedgerRuleException;
 import com.sametkorkmaz.walletledger.ledger.service.ConflictException;
 import com.sametkorkmaz.walletledger.shared.api.RequestErrorCode;
 import com.sametkorkmaz.walletledger.shared.domain.NotFoundException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -51,5 +56,15 @@ public class GlobalExceptionHandler {
         RequestErrorCode error = RequestErrorCode.INVALID_PARAMETER;
         return problem(HttpStatus.BAD_REQUEST, error.getTitle(), error.getCode(),
                 "Parameter " + ex.getName() + " has an invalid value");
+    }
+
+    @ExceptionHandler({PessimisticLockingFailureException.class, CannotCreateTransactionException.class})
+    public ResponseEntity<ProblemDetail> handleBusy(Exception ex) {
+        log.warn("busy: ", ex);
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE);
+        response.header(HttpHeaders.RETRY_AFTER, "1");
+        ErrorCode error = ErrorCode.SERVICE_BUSY;
+        return response.body(problem(HttpStatus.SERVICE_UNAVAILABLE, error.getTitle(), error.getCode(),
+                "The service is busy. Retry the request with the same Idempotency-Key"));
     }
 }

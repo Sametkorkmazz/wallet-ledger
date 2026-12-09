@@ -20,6 +20,6 @@ class MigrationTest {
                 SELECT max(version::int) FROM flyway_schema_history
                 WHERE success
                 """, Integer.class);
-        assertThat(latestVersion).isEqualTo(5); // each migration bumps it
+        assertThat(latestVersion).isEqualTo(6); // each migration bumps it
     }
 }
