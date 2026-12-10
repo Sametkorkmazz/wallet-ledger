@@ -23,6 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.web.ErrorResponseException;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -301,6 +302,43 @@ class TransferControllerTest {
             assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
             assertThat(result).headers().hasValue(HttpHeaders.RETRY_AFTER, "1");
             assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("LEDGER-503-001");
+        }
+
+        @Test
+        void returns500WhenServiceThrowsUnexpectedError() throws IOException {
+            given(postingService.createTransfer(any(), any(), any(), any(), any(), any()))
+                    .willThrow(new RuntimeException("db password=secret"));
+
+            MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer.json"));
+
+            assertThat(result).hasStatus(HttpStatus.INTERNAL_SERVER_ERROR);
+            assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("INTERNAL-500-000");
+            assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("Unexpected error");
+            assertThat(result).bodyJson().asString().doesNotContain("secret", "RuntimeException", "java.");
+        }
+
+        @Test
+        void returns500WhenSpringErrorIsServerSide() throws IOException {
+            given(postingService.createTransfer(any(), any(), any(), any(), any(), any()))
+                    .willThrow(new ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE));
+
+            MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer.json"));
+
+            assertThat(result).hasStatus(HttpStatus.INTERNAL_SERVER_ERROR);
+            assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("INTERNAL-500-000");
+            assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("Unexpected error");
+        }
+
+        @Test
+        void returns405WithAllowHeaderWhenMethodIsNotSupported() {
+            MvcTestResult result = mvc.get().uri("/api/v1/transfers")
+                    .exchange();
+
+            assertThat(result).hasStatus(HttpStatus.METHOD_NOT_ALLOWED);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("REQUEST-405-000");
+            assertThat(result).headers().containsHeader("Allow").asString().contains("POST");
         }
     }
 }

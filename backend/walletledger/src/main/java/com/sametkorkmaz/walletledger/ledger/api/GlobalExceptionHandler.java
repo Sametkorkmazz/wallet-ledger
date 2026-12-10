@@ -3,6 +3,7 @@ package com.sametkorkmaz.walletledger.ledger.api;
 import com.sametkorkmaz.walletledger.ledger.domain.ErrorCode;
 import com.sametkorkmaz.walletledger.ledger.domain.LedgerRuleException;
 import com.sametkorkmaz.walletledger.ledger.service.ConflictException;
+import com.sametkorkmaz.walletledger.shared.api.InternalErrorCode;
 import com.sametkorkmaz.walletledger.shared.api.RequestErrorCode;
 import com.sametkorkmaz.walletledger.shared.domain.NotFoundException;
 import lombok.extern.slf4j.Slf4j;
@@ -13,6 +14,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -103,6 +105,23 @@ public class GlobalExceptionHandler {
         ErrorCode error = ErrorCode.SERVICE_BUSY;
         return response.body(problem(HttpStatus.SERVICE_UNAVAILABLE, error.getTitle(), error.getCode(),
                 "The service is busy. Retry the request with the same Idempotency-Key"));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ProblemDetail> handleException(Exception ex) {
+        if (ex instanceof ErrorResponse er && er.getStatusCode().is4xxClientError()) {
+            String errorCode = "REQUEST-" + er.getStatusCode().value() + "-000";
+            ProblemDetail problemDetail = er.getBody();
+            log.warn("{} {}", errorCode, problemDetail.getDetail());
+            problemDetail.setProperty("errorCode", errorCode);
+            return ResponseEntity.status(er.getStatusCode()).headers(er.getHeaders()).body(problemDetail);
+        }
+        log.error("Unexpected error", ex);
+        InternalErrorCode error = InternalErrorCode.INTERNAL_SERVER_ERROR;
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error");
+        problemDetail.setTitle(error.getTitle());
+        problemDetail.setProperty("errorCode", error.getCode());
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(problemDetail);
     }
 
     private record InvalidField(String field, String message) {
