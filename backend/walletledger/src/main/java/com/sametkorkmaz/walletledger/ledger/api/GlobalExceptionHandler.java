@@ -13,6 +13,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -20,6 +21,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.MismatchedInputException;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -64,6 +66,18 @@ public class GlobalExceptionHandler {
                 "Parameter " + ex.getName() + " has an invalid value");
     }
 
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ProblemDetail handleInvalidArgument(MethodArgumentNotValidException ex) {
+        RequestErrorCode error = RequestErrorCode.INVALID_BODY;
+        List<InvalidField> fieldErrors = ex.getBindingResult().getFieldErrors().stream()
+                .map(fieldError -> new InvalidField(fieldError.getField(), fieldError.getDefaultMessage()))
+                .toList();
+        ProblemDetail problemDetail = problem(HttpStatus.BAD_REQUEST, error.getTitle(), error.getCode(),
+                "Request body has invalid fields");
+        problemDetail.setProperty("fieldErrors", fieldErrors);
+        return problemDetail;
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ProblemDetail handleMessageNotReadable(HttpMessageNotReadableException ex) {
         RequestErrorCode error = RequestErrorCode.MALFORMED_BODY;
@@ -89,5 +103,8 @@ public class GlobalExceptionHandler {
         ErrorCode error = ErrorCode.SERVICE_BUSY;
         return response.body(problem(HttpStatus.SERVICE_UNAVAILABLE, error.getTitle(), error.getCode(),
                 "The service is busy. Retry the request with the same Idempotency-Key"));
+    }
+
+    private record InvalidField(String field, String message) {
     }
 }
