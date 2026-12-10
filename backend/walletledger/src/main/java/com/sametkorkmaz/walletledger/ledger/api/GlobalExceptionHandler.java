@@ -11,11 +11,17 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.MismatchedInputException;
+
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @RestControllerAdvice
 @Slf4j
@@ -56,6 +62,23 @@ public class GlobalExceptionHandler {
         RequestErrorCode error = RequestErrorCode.INVALID_PARAMETER;
         return problem(HttpStatus.BAD_REQUEST, error.getTitle(), error.getCode(),
                 "Parameter " + ex.getName() + " has an invalid value");
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail handleMessageNotReadable(HttpMessageNotReadableException ex) {
+        RequestErrorCode error = RequestErrorCode.MALFORMED_BODY;
+        String propertyName = "";
+        if (ex.getCause() instanceof MismatchedInputException mie) {
+            propertyName = mie.getPath().stream()
+                    .map(JacksonException.Reference::getPropertyName)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.joining("."));
+        }
+
+        if (!propertyName.isEmpty()) {
+            return problem(HttpStatus.BAD_REQUEST, error.getTitle(), error.getCode(), "Field " + propertyName + " has an invalid value");
+        }
+        return problem(HttpStatus.BAD_REQUEST, error.getTitle(), error.getCode(), "Request body is malformed");
     }
 
     @ExceptionHandler({PessimisticLockingFailureException.class, CannotCreateTransactionException.class})
