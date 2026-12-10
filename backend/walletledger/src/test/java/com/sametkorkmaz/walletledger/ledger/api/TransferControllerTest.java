@@ -165,6 +165,9 @@ class TransferControllerTest {
             MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer-missing-amount.json"));
 
             assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("REQUEST-400-004");
+            assertThat(result).bodyJson().extractingPath("$.fieldErrors[*].field").asArray().containsExactlyInAnyOrder("amount");
+
             then(postingService).shouldHaveNoInteractions();
         }
 
@@ -173,6 +176,9 @@ class TransferControllerTest {
             MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer-invalid-amount.json"));
 
             assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("REQUEST-400-004");
+            assertThat(result).bodyJson().extractingPath("$.fieldErrors[*].field").asArray().containsExactlyInAnyOrder("amount");
+
             then(postingService).shouldHaveNoInteractions();
         }
 
@@ -181,7 +187,48 @@ class TransferControllerTest {
             MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer-blank-description.json"));
 
             assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("REQUEST-400-004");
+            assertThat(result).bodyJson().extractingPath("$.fieldErrors[*].field").asArray().containsExactly("description");
+
+            then(postingService).shouldHaveNoInteractions();
         }
+
+        @Test
+        void returns400WhenFromAccountIdIsInvalid() throws IOException {
+            MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer-invalid-from-account-id.json"));
+
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("REQUEST-400-003");
+            assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("Field fromAccountId has an invalid value");
+            assertThat(result).bodyJson().extractingPath("$.detail").asString().doesNotContain("java.", "tools.jackson", "abc");
+
+            then(postingService).shouldHaveNoInteractions();
+        }
+
+        @Test
+        void returns400WhenFromAccountIdIsMissing() throws IOException {
+            MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer-missing-from-account-id.json"));
+
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("REQUEST-400-004");
+            assertThat(result).bodyJson().extractingPath("$.fieldErrors[*].field").asArray().containsExactly("fromAccountId");
+
+            then(postingService).shouldHaveNoInteractions();
+        }
+
+        @Test
+        void returns400WhenRequestIsInvalidJson() {
+            MvcTestResult result = postTransfer(USER.toString(), """
+                    }
+                    """);
+
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("REQUEST-400-003");
+            assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("Request body is malformed");
+
+            then(postingService).shouldHaveNoInteractions();
+        }
+
 
         @Test
         void returns404WhenAccountIsUnknown() throws IOException {
