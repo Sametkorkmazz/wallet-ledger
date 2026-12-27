@@ -22,3 +22,10 @@ management:
     web:
       exposure:
         include: health
+
+wallet:
+  idempotency:
+    cleanup:
+      interval: 10m
+      retention: 24h
+      batch-size: 1000

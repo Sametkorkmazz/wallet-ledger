@@ -5,6 +5,7 @@ import com.sametkorkmaz.walletledger.ledger.domain.UserId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -35,5 +36,9 @@ public class IdempotencyStore {
                 .orElseThrow(() -> new IllegalStateException("Idempotency key not found"));
         idempotencyKey.complete(entryId, status, body);
         idempotencyKeyRepository.saveAndFlush(idempotencyKey);
+    }
+
+    public int deleteOlderThan(Instant cutoff, int limit) {
+        return idempotencyKeyRepository.deleteOlderThan(cutoff, limit);
     }
 }
