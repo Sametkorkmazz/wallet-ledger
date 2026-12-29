@@ -1,6 +1,7 @@
 package com.sametkorkmaz.walletledger.ledger.domain;
 
 
+import com.sametkorkmaz.walletledger.shared.domain.UserId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

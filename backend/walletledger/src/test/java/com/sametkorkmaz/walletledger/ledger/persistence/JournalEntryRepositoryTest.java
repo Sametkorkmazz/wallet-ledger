@@ -3,7 +3,7 @@ package com.sametkorkmaz.walletledger.ledger.persistence;
 import com.sametkorkmaz.walletledger.TestcontainersConfiguration;
 import com.sametkorkmaz.walletledger.ledger.domain.EntryId;
 import com.sametkorkmaz.walletledger.ledger.domain.EntryType;
-import com.sametkorkmaz.walletledger.ledger.domain.UserId;
+import com.sametkorkmaz.walletledger.shared.domain.UserId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

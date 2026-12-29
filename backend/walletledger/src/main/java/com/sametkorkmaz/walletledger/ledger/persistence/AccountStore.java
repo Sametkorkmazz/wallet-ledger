@@ -3,7 +3,7 @@ package com.sametkorkmaz.walletledger.ledger.persistence;
 import com.sametkorkmaz.walletledger.ledger.domain.Account;
 import com.sametkorkmaz.walletledger.ledger.domain.AccountId;
 import com.sametkorkmaz.walletledger.ledger.domain.AccountNotFoundException;
-import com.sametkorkmaz.walletledger.ledger.domain.UserId;
+import com.sametkorkmaz.walletledger.shared.domain.UserId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
