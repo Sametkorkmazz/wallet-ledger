@@ -1,4 +1,4 @@
-package com.sametkorkmaz.walletledger.ledger.domain;
+package com.sametkorkmaz.walletledger.shared.domain;
 
 import java.util.Objects;
 import java.util.UUID;

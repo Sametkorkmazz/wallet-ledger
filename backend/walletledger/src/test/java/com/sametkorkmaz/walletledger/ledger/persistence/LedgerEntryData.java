@@ -7,7 +7,7 @@ import com.sametkorkmaz.walletledger.ledger.domain.EntryType;
 import com.sametkorkmaz.walletledger.ledger.domain.LedgerEntry;
 import com.sametkorkmaz.walletledger.ledger.domain.LedgerLine;
 import com.sametkorkmaz.walletledger.ledger.domain.Money;
-import com.sametkorkmaz.walletledger.ledger.domain.UserId;
+import com.sametkorkmaz.walletledger.shared.domain.UserId;
 
 import java.util.List;
 import java.util.UUID;

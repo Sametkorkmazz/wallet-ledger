@@ -1,9 +1,9 @@
 package com.sametkorkmaz.walletledger.ledger.api;
 
 import com.sametkorkmaz.walletledger.ledger.domain.AccountId;
-import com.sametkorkmaz.walletledger.ledger.domain.UserId;
 import com.sametkorkmaz.walletledger.ledger.service.PostingService;
 import com.sametkorkmaz.walletledger.ledger.service.TransferResult;
+import com.sametkorkmaz.walletledger.shared.domain.UserId;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
