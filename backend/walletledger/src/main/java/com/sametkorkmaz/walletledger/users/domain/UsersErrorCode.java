@@ -7,7 +7,8 @@ import lombok.RequiredArgsConstructor;
 @Getter
 public enum UsersErrorCode {
     INVALID_EMAIL("USERS-422-001", "Email is invalid"),
-    EMAIL_ALREADY_REGISTERED("USERS-409-001", "Email is already registered");
+    EMAIL_ALREADY_REGISTERED("USERS-409-001", "Email is already registered"),
+    INVALID_PASSWORD("USERS-422-002", "Password is invalid");
 
     private final String code;
     private final String title;

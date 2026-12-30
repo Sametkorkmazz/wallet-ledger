@@ -6,6 +6,8 @@ import com.sametkorkmaz.walletledger.ledger.service.ConflictException;
 import com.sametkorkmaz.walletledger.shared.api.InternalErrorCode;
 import com.sametkorkmaz.walletledger.shared.api.RequestErrorCode;
 import com.sametkorkmaz.walletledger.shared.domain.NotFoundException;
+import com.sametkorkmaz.walletledger.users.domain.EmailAlreadyRegisteredException;
+import com.sametkorkmaz.walletledger.users.domain.UsersRuleException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
@@ -42,6 +44,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(LedgerRuleException.class)
     public ProblemDetail handleLedgerRule(LedgerRuleException ex) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, ex.getErrorCode().getTitle(), ex.getErrorCode().getCode(), ex.getMessage());
+    }
+
+    @ExceptionHandler(UsersRuleException.class)
+    public ProblemDetail handleUserRule(UsersRuleException ex) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, ex.getErrorCode().getTitle(), ex.getErrorCode().getCode(), ex.getMessage());
+    }
+
+    @ExceptionHandler(EmailAlreadyRegisteredException.class)
+    public ProblemDetail handleEmailAlreadyRegistered(EmailAlreadyRegisteredException ex) {
+        return problem(HttpStatus.CONFLICT, ex.getErrorCode().getTitle(), ex.getErrorCode().getCode(), ex.getMessage());
     }
 
     @ExceptionHandler(ConflictException.class)

@@ -1,13 +1,7 @@
 package com.sametkorkmaz.walletledger.users.domain;
 
-import lombok.Getter;
-
-@Getter
-public class InvalidEmailException extends RuntimeException {
-    private final UsersErrorCode errorCode;
-
+public class InvalidEmailException extends UsersRuleException {
     public InvalidEmailException() {
-        super("Email format is invalid");
-        this.errorCode = UsersErrorCode.INVALID_EMAIL;
+        super("Email format is invalid", UsersErrorCode.INVALID_EMAIL);
     }
 }
