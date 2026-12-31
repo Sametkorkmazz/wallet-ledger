@@ -1,3 +1,5 @@
 wallet:
   scheduling:
     enabled: false
+  jwt:
+    secret: dGVzdC1zZWNyZXQtZm9yLXVuaXQtdGVzdHMtb25seSE=
