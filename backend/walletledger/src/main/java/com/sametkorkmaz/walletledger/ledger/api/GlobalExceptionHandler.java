@@ -7,6 +7,7 @@ import com.sametkorkmaz.walletledger.shared.api.InternalErrorCode;
 import com.sametkorkmaz.walletledger.shared.api.RequestErrorCode;
 import com.sametkorkmaz.walletledger.shared.domain.NotFoundException;
 import com.sametkorkmaz.walletledger.users.domain.EmailAlreadyRegisteredException;
+import com.sametkorkmaz.walletledger.users.domain.InvalidCredentialsException;
 import com.sametkorkmaz.walletledger.users.domain.UsersRuleException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -54,6 +55,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(EmailAlreadyRegisteredException.class)
     public ProblemDetail handleEmailAlreadyRegistered(EmailAlreadyRegisteredException ex) {
         return problem(HttpStatus.CONFLICT, ex.getErrorCode().getTitle(), ex.getErrorCode().getCode(), ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ProblemDetail handleInvalidCredentials(InvalidCredentialsException ex) {
+        return problem(HttpStatus.UNAUTHORIZED, ex.getErrorCode().getTitle(), ex.getErrorCode().getCode(), ex.getMessage());
     }
 
     @ExceptionHandler(ConflictException.class)
