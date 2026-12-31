@@ -57,6 +57,7 @@ cd backend/walletledger
 ./mvnw test
 
 # 4. Run the application (Flyway applies the migrations to the Compose database)
+export JWT_SECRET=$(openssl rand -base64 32)
 ./mvnw spring-boot:run
 
 # 5. Run the frontend (separate terminal)

@@ -29,3 +29,6 @@ wallet:
       interval: 10m
       retention: 24h
       batch-size: 1000
+  jwt:
+    secret: ${JWT_SECRET}
+    ttl: 15m
