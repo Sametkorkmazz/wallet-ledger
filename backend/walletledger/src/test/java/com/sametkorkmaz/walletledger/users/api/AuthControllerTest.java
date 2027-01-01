@@ -1,5 +1,7 @@
 package com.sametkorkmaz.walletledger.users.api;
 
+import com.sametkorkmaz.walletledger.shared.config.ProblemAuthenticationEntryPoint;
+import com.sametkorkmaz.walletledger.shared.config.SecurityConfig;
 import com.sametkorkmaz.walletledger.users.domain.EmailAddress;
 import com.sametkorkmaz.walletledger.users.domain.InvalidCredentialsException;
 import com.sametkorkmaz.walletledger.users.service.LoginService;
@@ -9,9 +11,11 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -26,10 +30,13 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 @WebMvcTest(AuthController.class)
+@Import({SecurityConfig.class, ProblemAuthenticationEntryPoint.class})
 class AuthControllerTest {
     private static final String JWT = "test";
     @Autowired
     MockMvcTester mvc;
+    @MockitoBean
+    JwtDecoder jwtDecoder;
     @MockitoBean
     LoginService loginService;
 
