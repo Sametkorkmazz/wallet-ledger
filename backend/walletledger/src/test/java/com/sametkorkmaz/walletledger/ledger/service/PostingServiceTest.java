@@ -177,8 +177,7 @@ class PostingServiceTest {
                     .willReturn(Map.of(account1.id(), account1, account2.id(), account2));
             assertThatThrownBy(() -> postingService.postLedger("TEST", EntryType.TRANSFER, lines))
                     .isInstanceOf(AccountNotFoundException.class)
-                    .hasMessageContaining("Accounts not found").hasMessageContainingAll(unknown1.id().toString(), unknown2.id().toString())
-                    .hasMessageNotContainingAny(account1.id().toString(), account2.id().toString());
+                    .hasMessage("Account not found");
             then(ledgerStore).should(never()).saveEntry(any(LedgerEntry.class));
         }
 
@@ -373,6 +372,25 @@ class PostingServiceTest {
                     .isInstanceOfSatisfying(AccountNotFoundException.class,
                             e -> assertThat(e.getCode()).isEqualTo("LEDGER-404-001"));
             then(idempotencyStore).shouldHaveNoInteractions();
+            then(ledgerStore).should(never()).saveEntry(any());
+        }
+
+        @Test
+        void givesSameErrorForUnknownAccountAndAccountOfAnotherUser() {
+            Account notMine = createAccount(Currency.EUR);
+            given(accountStore.findByIds(anyCollection()))
+                    .willReturn(Map.of(TO.id(), TO))
+                    .willReturn(Map.of(notMine.id(), notMine, TO.id(), TO));
+            given(idempotencyStore.tryInsert(any(), any(), any())).willReturn(true);
+
+            Throwable unknown = catchThrowable(() -> postingService.createTransfer(
+                    OWNER, IDEMPOTENCY_KEY, notMine.id(), TO.id(), "10.00", "rent"));
+            Throwable ofAnotherUser = catchThrowable(() -> postingService.createTransfer(
+                    OWNER, IDEMPOTENCY_KEY, notMine.id(), TO.id(), "10.00", "rent"));
+
+            assertThat(unknown).isInstanceOf(AccountNotFoundException.class);
+            assertThat(ofAnotherUser).isInstanceOf(AccountNotFoundException.class)
+                    .hasMessage(unknown.getMessage());
             then(ledgerStore).should(never()).saveEntry(any());
         }
 

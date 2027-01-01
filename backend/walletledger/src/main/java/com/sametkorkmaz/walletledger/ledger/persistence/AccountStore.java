@@ -40,7 +40,7 @@ public class AccountStore {
     }
 
     public Account getByIdOrThrow(AccountId accountId) {
-        AccountEntity accountEntity = accountRepository.findById(accountId.value()).orElseThrow(() -> new AccountNotFoundException(accountId));
+        AccountEntity accountEntity = accountRepository.findById(accountId.value()).orElseThrow(AccountNotFoundException::new);
         return toAccount(accountEntity);
     }
 

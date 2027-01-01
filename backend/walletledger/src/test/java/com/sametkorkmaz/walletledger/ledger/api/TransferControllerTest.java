@@ -250,7 +250,7 @@ class TransferControllerTest {
         @Test
         void returns404WhenAccountIsUnknown() throws IOException {
             given(postingService.createTransfer(any(), any(), any(), any(), any(), any()))
-                    .willThrow(new AccountNotFoundException(AccountId.of(TO)));
+                    .willThrow(new AccountNotFoundException());
 
             MvcTestResult result = postTransfer(USER.toString(), readRequest("create-transfer.json"));
 

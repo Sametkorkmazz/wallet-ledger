@@ -103,7 +103,7 @@ public class PostingService {
         Set<AccountId> missingIds = new HashSet<>(ids);
         missingIds.removeAll(accounts.keySet());
         if (!missingIds.isEmpty()) {
-            throw new AccountNotFoundException(missingIds);
+            throw new AccountNotFoundException();
         }
         return accounts;
     }
