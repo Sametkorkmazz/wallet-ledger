@@ -1,5 +1,7 @@
 package com.sametkorkmaz.walletledger.users.api;
 
+import com.sametkorkmaz.walletledger.shared.config.ProblemAuthenticationEntryPoint;
+import com.sametkorkmaz.walletledger.shared.config.SecurityConfig;
 import com.sametkorkmaz.walletledger.shared.domain.UserId;
 import com.sametkorkmaz.walletledger.users.domain.EmailAddress;
 import com.sametkorkmaz.walletledger.users.domain.EmailAlreadyRegisteredException;
@@ -10,9 +12,11 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -27,12 +31,13 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 @WebMvcTest(UserController.class)
+@Import({SecurityConfig.class, ProblemAuthenticationEntryPoint.class})
 class UserControllerTest {
     private static final UserId USER = UserId.of(UUID.randomUUID());
-
+    @MockitoBean
+    JwtDecoder jwtDecoder;
     @Autowired
     private MockMvcTester mvc;
-
     @MockitoBean
     private SignUpService signUpService;
 

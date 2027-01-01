@@ -8,17 +8,22 @@ import com.sametkorkmaz.walletledger.ledger.service.IdempotencyKeyReusedExceptio
 import com.sametkorkmaz.walletledger.ledger.service.IdempotencyRequestInProgressException;
 import com.sametkorkmaz.walletledger.ledger.service.PostingService;
 import com.sametkorkmaz.walletledger.ledger.service.TransferResult;
+import com.sametkorkmaz.walletledger.shared.config.ProblemAuthenticationEntryPoint;
+import com.sametkorkmaz.walletledger.shared.config.SecurityConfig;
 import com.sametkorkmaz.walletledger.shared.domain.UserId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -33,8 +38,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 @WebMvcTest(TransferController.class)
+@Import({SecurityConfig.class, ProblemAuthenticationEntryPoint.class})
 class TransferControllerTest {
 
     private static final UUID USER = UUID.fromString("11111111-1111-1111-1111-111111111111");
@@ -42,10 +49,10 @@ class TransferControllerTest {
     private static final UUID FROM = UUID.fromString("22222222-2222-2222-2222-222222222222");
     private static final UUID TO = UUID.fromString("33333333-3333-3333-3333-333333333333");
     private static final UUID ENTRY = UUID.fromString("44444444-4444-4444-4444-444444444444");
-
+    @MockitoBean
+    JwtDecoder jwtDecoder;
     @Autowired
     private MockMvcTester mvc;
-
     @MockitoBean
     private PostingService postingService;
 
@@ -59,7 +66,7 @@ class TransferControllerTest {
 
     private MvcTestResult postTransfer(String userId, String idempotencyKey, String body) {
         return mvc.post().uri("/api/v1/transfers")
-                .header("X-User-Id", userId)
+                .with(jwt().jwt(j -> j.subject(userId)))
                 .header("Idempotency-Key", idempotencyKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
@@ -114,29 +121,38 @@ class TransferControllerTest {
         }
 
         @Test
-        void returns400WhenUserHeaderIsMissing() throws IOException {
+        void returns401WhenJwtTokenIsMissing() throws IOException {
             MvcTestResult result = mvc.post().uri("/api/v1/transfers")
-                    .header("Idempotency-Key", IDEMPOTENCY_KEY)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(readRequest("create-transfer.json"))
                     .exchange();
 
-            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
             assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
-            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("REQUEST-400-001");
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("REQUEST-401-001");
+            then(postingService).shouldHaveNoInteractions();
         }
 
         @Test
-        void returns400WhenUserIdIsNotUuid() throws IOException {
-            MvcTestResult result = postTransfer("abc", readRequest("create-transfer.json"));
+        void returns401WhenJwtTokenIsInvalid() throws IOException {
+            given(jwtDecoder.decode(any())).willThrow(new BadJwtException("Invalid jwt"));
 
-            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            MvcTestResult result = mvc.post().uri("/api/v1/transfers")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .header("Authorization", "Bearer abc")
+                    .content(readRequest("create-transfer.json"))
+                    .exchange();
+
+            assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
+            assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+            assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("REQUEST-401-001");
+            then(postingService).shouldHaveNoInteractions();
         }
 
         @Test
         void returns400WhenIdempotentHeaderIsMissing() throws IOException {
             MvcTestResult result = mvc.post().uri("/api/v1/transfers")
-                    .header("X-User-Id", USER)
+                    .with(jwt().jwt(j -> j.subject(USER.toString())))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(readRequest("create-transfer.json"))
                     .exchange();
@@ -149,7 +165,7 @@ class TransferControllerTest {
         @Test
         void returns400WhenIdempotencyKeyIsNotUUID() throws IOException {
             MvcTestResult result = mvc.post().uri("/api/v1/transfers")
-                    .header("X-User-Id", USER)
+                    .with(jwt().jwt(j -> j.subject(USER.toString())))
                     .header("Idempotency-Key", "abc")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(readRequest("create-transfer.json"))
@@ -334,6 +350,7 @@ class TransferControllerTest {
         @Test
         void returns405WithAllowHeaderWhenMethodIsNotSupported() {
             MvcTestResult result = mvc.get().uri("/api/v1/transfers")
+                    .with(jwt().jwt(j -> j.subject(USER.toString())))
                     .exchange();
 
             assertThat(result).hasStatus(HttpStatus.METHOD_NOT_ALLOWED);
