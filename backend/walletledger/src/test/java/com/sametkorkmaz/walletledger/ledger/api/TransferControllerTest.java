@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -31,9 +30,9 @@ import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.ErrorResponseException;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
+import static com.sametkorkmaz.walletledger.RequestFiles.readRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -55,10 +54,6 @@ class TransferControllerTest {
     private MockMvcTester mvc;
     @MockitoBean
     private PostingService postingService;
-
-    private static String readRequest(String name) throws IOException {
-        return new ClassPathResource("requests/" + name).getContentAsString(StandardCharsets.UTF_8);
-    }
 
     private MvcTestResult postTransfer(String userId, String body) {
         return postTransfer(userId, IDEMPOTENCY_KEY.toString(), body);
