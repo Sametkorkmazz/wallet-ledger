@@ -19,7 +19,8 @@ public class SecurityConfig {
                 .sessionManagement((h) -> h.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(c -> c.requestMatchers(HttpMethod.POST, "/api/v1/users", "/api/v1/auth/login")
                         .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**",
+                                "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .anyRequest()
                         .authenticated())
                 .oauth2ResourceServer(c -> c.jwt(Customizer.withDefaults())

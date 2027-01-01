@@ -23,6 +23,12 @@ management:
       exposure:
         include: health
 
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 wallet:
   idempotency:
     cleanup:

@@ -4,6 +4,7 @@ import com.sametkorkmaz.walletledger.shared.domain.UserId;
 import com.sametkorkmaz.walletledger.users.domain.EmailAddress;
 import com.sametkorkmaz.walletledger.users.domain.Password;
 import com.sametkorkmaz.walletledger.users.service.SignUpService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +22,7 @@ import java.net.URI;
 public class UserController {
     private final SignUpService signUpService;
 
+    @SecurityRequirements
     @PostMapping
     public ResponseEntity<SignUpResponse> signUp(@Valid @RequestBody SignUpRequest request) {
         UserId userId = signUpService.signUp(new EmailAddress(request.email()), new Password(request.password()));
