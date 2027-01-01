@@ -51,7 +51,7 @@
 Every request that moves money sends an `Idempotency-Key` header: same key and body → the stored response is replayed; same key, different body → 422. Full rules: ADR 2.
 
 ## OpenAPI
-- `@Tag` on the class, `@Operation(summary = …)` on every method, `@ApiResponse` only for statuses that endpoint can really return. Shared 400/500 go on the class once.
+- `@Tag` on the class, `@Operation(summary = …)` on every method, `@ApiResponse` only for statuses that endpoint can really return. Shared 400/500 come from `@CommonErrorResponses`. Do not repeat these codes on a method, springdoc ignores them there.
 - Describe fields on the DTO with `@Schema(description, example)`.
 - The generated spec is committed (`docs/api/openapi.yaml`), so every PR shows the contract diff.
 - Swagger UI is on locally and in test environments, off in production.

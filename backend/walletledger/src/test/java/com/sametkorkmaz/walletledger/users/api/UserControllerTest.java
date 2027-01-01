@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -22,9 +21,9 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
+import static com.sametkorkmaz.walletledger.RequestFiles.readRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -40,10 +39,6 @@ class UserControllerTest {
     private MockMvcTester mvc;
     @MockitoBean
     private SignUpService signUpService;
-
-    private static String readRequest(String name) throws IOException {
-        return new ClassPathResource("requests/" + name).getContentAsString(StandardCharsets.UTF_8);
-    }
 
     private MvcTestResult postSignUp(String body) {
         return mvc.post().uri("/api/v1/users")
