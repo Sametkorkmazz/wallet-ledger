@@ -135,7 +135,7 @@ class AccountStoreTest {
             UUID unknownId = UUID.randomUUID();
             assertThatThrownBy(() -> accountStore.getByIdOrThrow(AccountId.of(unknownId)))
                     .isInstanceOf(AccountNotFoundException.class)
-                    .hasMessageContaining("Account not found with id: " + unknownId);
+                    .hasMessage("Account not found");
         }
     }
 }
