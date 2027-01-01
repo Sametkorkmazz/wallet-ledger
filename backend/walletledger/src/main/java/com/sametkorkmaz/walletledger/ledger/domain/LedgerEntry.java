@@ -77,7 +77,7 @@ public record LedgerEntry(String description, EntryType entryType, EntryId rever
         Objects.requireNonNull(to, "to must not be null");
         Objects.requireNonNull(amount, "amount must not be null");
         if (!createdBy.equals(from.userId())) {
-            throw new AccountNotFoundException(from.id());
+            throw new AccountNotFoundException();
         }
         if (from.currency() != amount.currency() || to.currency() != amount.currency()) {
             throw new LedgerRuleException(ErrorCode.TRANSFER_CURRENCY_MISMATCH, "Both accounts must use the same currency");
