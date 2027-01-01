@@ -1,6 +1,11 @@
 package com.sametkorkmaz.walletledger.users.api;
 
-public record LoginResponse(String accessToken) {
+import io.swagger.v3.oas.annotations.media.Schema;
+
+public record LoginResponse(
+        @Schema(description = "JWT access token. Send it as a Bearer token in the Authorization header")
+        String accessToken) {
+
     @Override
     public String toString() {
         return "LoginResponse{}";

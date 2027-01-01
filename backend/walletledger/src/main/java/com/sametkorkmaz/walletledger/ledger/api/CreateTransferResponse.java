@@ -1,7 +1,11 @@
 package com.sametkorkmaz.walletledger.ledger.api;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.util.UUID;
 
-public record CreateTransferResponse(UUID entryId) {
+public record CreateTransferResponse(
+        @Schema(description = "Id of the ledger entry that recorded the transfer")
+        UUID entryId) {
 
 }

@@ -1,0 +1,36 @@
+package com.sametkorkmaz.walletledger.shared.api;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+import java.util.List;
+
+/**
+ * Describes the error body in the OpenAPI spec only. GlobalExceptionHandler builds the real response.
+ */
+@Schema(description = "Error response (RFC 9457 Problem Details)")
+public record ApiProblem(
+        @Schema(description = "Short summary of the problem")
+        String title,
+
+        @Schema(description = "HTTP status code, same as the response status")
+        int status,
+
+        @Schema(description = "What went wrong in this request. The text may change, so do not parse it")
+        String detail,
+
+        @Schema(description = "Stable error code, safe to map in clients. Format: AREA-STATUS-NUMBER")
+        String errorCode,
+
+        @Schema(description = "Invalid fields. Only present for REQUEST-400-004")
+        List<FieldError> fieldErrors
+) {
+    @Schema(description = "One invalid field in the request body")
+    public record FieldError(
+            @Schema(description = "Name of the field", example = "email")
+            String field,
+
+            @Schema(description = "Why the value was rejected", example = "email must not be blank")
+            String message
+    ) {
+    }
+}
