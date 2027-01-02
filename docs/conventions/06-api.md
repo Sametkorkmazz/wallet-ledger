@@ -53,7 +53,7 @@ Every request that moves money sends an `Idempotency-Key` header: same key and b
 ## OpenAPI
 - `@Tag` on the class, `@Operation(summary = …)` on every method, `@ApiResponse` only for statuses that endpoint can really return. Shared 400/500 come from `@CommonErrorResponses`. Do not repeat these codes on a method, springdoc ignores them there.
 - Describe fields on the DTO with `@Schema(description, example)`.
-- The generated spec is committed (`docs/api/openapi.yaml`), so every PR shows the contract diff.
+- The generated spec is committed (`docs/api/openapi.yaml`), so every PR shows the contract diff. `OpenApiContractTest` fails when it differs from the code; update it with `./mvnw test -Dtest=OpenApiContractTest -Dopenapi.update=true`.
 - Swagger UI is on locally and in test environments, off in production.
 
 ## Versioning
