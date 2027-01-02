@@ -1,0 +1,377 @@
+openapi: 3.1.0
+info:
+  title: Wallet Ledger API
+  version: v1
+servers:
+- url: /
+security:
+- bearerAuth: []
+tags:
+- description: User registration
+  name: Users
+- description: Money transfers between accounts
+  name: Transfers
+- description: User login
+  name: Auth
+paths:
+  /api/v1/auth/login:
+    post:
+      description: |-
+        Checks the email and password and returns a JWT access token. No access token is needed.
+        Send the token with other requests: `Authorization: Bearer {token}`.
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+          description: Logged in. The access token is valid for 15 minutes
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: |-
+            The request body is not valid:
+
+            - `REQUEST-400-003`: malformed body
+            - `REQUEST-400-004`: missing or invalid fields, listed in `fieldErrors`
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: |-
+            Email or password is wrong (`USERS-401-001`).
+            The response does not say which one, so it does not reveal which emails are registered.
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: Email format is invalid (`USERS-422-001`)
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: Unexpected server error (`INTERNAL-500-000`)
+      security: []
+      summary: Log in
+      tags:
+      - Auth
+  /api/v1/transfers:
+    post:
+      description: |-
+        Moves money from an account of the signed-in user to another account in the same currency.
+
+        Safe to retry: the same `Idempotency-Key` with the same body returns the first result
+        and moves the money only once.
+      operationId: createTransfer
+      parameters:
+      - description: |-
+          Unique key for this transfer. Reuse it when you retry.
+
+          - `REQUEST-400-001`: header is missing
+          - `REQUEST-400-002`: value is not a UUID
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTransferRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateTransferResponse"
+          description: "Transfer completed, or an earlier result returned again for\
+            \ the same `Idempotency-Key`"
+          headers:
+            Idempotent-Replayed:
+              description: '`true` when an earlier result is returned. Absent otherwise'
+              schema:
+                type: boolean
+              style: simple
+            Location:
+              description: URL of the ledger entry
+              schema:
+                type: string
+                format: uri
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: |-
+            The request body is not valid:
+
+            - `REQUEST-400-003`: malformed body
+            - `REQUEST-400-004`: missing or invalid fields, listed in `fieldErrors`
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: "Access token is missing, invalid or expired (`REQUEST-401-001`)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: |-
+            An account does not exist or the source account belongs to another user (`LEDGER-404-001`).
+            Both cases get the same response.
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: |-
+            A request with the same `Idempotency-Key` is still being processed (`LEDGER-409-001`).
+            Retry later with the same key.
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: |-
+            A business rule is broken:
+
+            - `LEDGER-422-011`: currency mismatch
+            - `LEDGER-422-012`: amount is not positive
+            - `LEDGER-422-020`: `Idempotency-Key` was already used with a different request
+            - `LEDGER-422-030`: insufficient funds
+            - `LEDGER-422-000`: another rule, such as the same account on both sides or too many decimals
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: Unexpected server error (`INTERNAL-500-000`)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: Service is busy (`LEDGER-503-001`). Retry with the same `Idempotency-Key`
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying
+              schema:
+                type: integer
+              style: simple
+      summary: Transfer money between two accounts
+      tags:
+      - Transfers
+  /api/v1/users:
+    post:
+      description: |-
+        Creates a user with an email and password. No access token is needed.
+        The email is trimmed and stored in lower case.
+        Log in afterwards to get an access token.
+      operationId: signUp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignUpRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignUpResponse"
+          description: User created. The `Location` header points to the user
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: |-
+            The request body is not valid:
+
+            - `REQUEST-400-003`: malformed body
+            - `REQUEST-400-004`: missing or invalid fields, listed in `fieldErrors`
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: "Email is already registered, ignoring upper and lower case\
+            \ (`USERS-409-001`)"
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: |-
+            Email or password breaks a rule:
+
+            - `USERS-422-001`: email format is invalid
+            - `USERS-422-002`: password has fewer than 10 characters or more than 72 UTF-8 bytes
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+          description: Unexpected server error (`INTERNAL-500-000`)
+      security: []
+      summary: Sign up a new user
+      tags:
+      - Users
+components:
+  schemas:
+    ApiProblem:
+      type: object
+      description: Error response (RFC 9457 Problem Details)
+      properties:
+        detail:
+          type: string
+          description: "What went wrong in this request. The text may change, so do\
+            \ not parse it"
+        errorCode:
+          type: string
+          description: "Stable error code, safe to map in clients. Format: AREA-STATUS-NUMBER"
+        fieldErrors:
+          type: array
+          description: Invalid fields. Only present for REQUEST-400-004
+          items:
+            $ref: "#/components/schemas/FieldError"
+        status:
+          type: integer
+          format: int32
+          description: "HTTP status code, same as the response status"
+        title:
+          type: string
+          description: Short summary of the problem
+      required:
+      - detail
+      - errorCode
+      - status
+      - title
+    CreateTransferRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          description: "Positive amount as a decimal string, in the currency of the\
+            \ accounts"
+          example: "108.37"
+          minLength: 1
+          pattern: -?\d+(\.\d+)?
+        description:
+          type: string
+          description: Text stored with the transfer
+          example: Rent for January
+          maxLength: 255
+          minLength: 0
+        fromAccountId:
+          type: string
+          format: uuid
+          description: Account the money leaves. Must belong to the signed-in user
+        toAccountId:
+          type: string
+          format: uuid
+          description: Account the money goes to. Must have the same currency
+      required:
+      - amount
+      - description
+      - fromAccountId
+      - toAccountId
+    CreateTransferResponse:
+      type: object
+      properties:
+        entryId:
+          type: string
+          format: uuid
+          description: Id of the ledger entry that recorded the transfer
+      required:
+      - entryId
+    FieldError:
+      type: object
+      description: One invalid field in the request body
+      properties:
+        field:
+          type: string
+          description: Name of the field
+          example: email
+        message:
+          type: string
+          description: Why the value was rejected
+          example: email must not be blank
+      required:
+      - field
+      - message
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          description: Email address used at sign-up. Upper and lower case do not
+            matter
+          example: ann@example.com
+          minLength: 1
+        password:
+          type: string
+          description: Password chosen at sign-up
+          example: correct-horse-battery
+          minLength: 1
+      required:
+      - email
+      - password
+    LoginResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: JWT access token. Send it as a Bearer token in the Authorization
+            header
+      required:
+      - accessToken
+    SignUpRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          description: Email address. Trimmed and stored in lower case
+          example: ann@example.com
+          minLength: 1
+        password:
+          type: string
+          description: "At least 10 characters, at most 72 UTF-8 bytes"
+          example: correct-horse-battery
+          minLength: 1
+      required:
+      - email
+      - password
+    SignUpResponse:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: Created user id
+      required:
+      - userId
+  securitySchemes:
+    bearerAuth:
+      bearerFormat: JWT
+      scheme: bearer
+      type: http

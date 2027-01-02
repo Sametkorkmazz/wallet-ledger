@@ -9,16 +9,16 @@ import java.util.List;
  */
 @Schema(description = "Error response (RFC 9457 Problem Details)")
 public record ApiProblem(
-        @Schema(description = "Short summary of the problem")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Short summary of the problem")
         String title,
 
-        @Schema(description = "HTTP status code, same as the response status")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "HTTP status code, same as the response status")
         int status,
 
-        @Schema(description = "What went wrong in this request. The text may change, so do not parse it")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "What went wrong in this request. The text may change, so do not parse it")
         String detail,
 
-        @Schema(description = "Stable error code, safe to map in clients. Format: AREA-STATUS-NUMBER")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Stable error code, safe to map in clients. Format: AREA-STATUS-NUMBER")
         String errorCode,
 
         @Schema(description = "Invalid fields. Only present for REQUEST-400-004")
@@ -26,10 +26,10 @@ public record ApiProblem(
 ) {
     @Schema(description = "One invalid field in the request body")
     public record FieldError(
-            @Schema(description = "Name of the field", example = "email")
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Name of the field", example = "email")
             String field,
 
-            @Schema(description = "Why the value was rejected", example = "email must not be blank")
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Why the value was rejected", example = "email must not be blank")
             String message
     ) {
     }

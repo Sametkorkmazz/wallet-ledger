@@ -46,7 +46,8 @@ public class TransferController {
                     Moves money from an account of the signed-in user to another account in the same currency.
 
                     Safe to retry: the same `Idempotency-Key` with the same body returns the first result
-                    and moves the money only once.""")
+                    and moves the money only once.""",
+            operationId = "createTransfer")
     @ApiResponse(responseCode = "201",
             description = "Transfer completed, or an earlier result returned again for the same `Idempotency-Key`",
             headers = {

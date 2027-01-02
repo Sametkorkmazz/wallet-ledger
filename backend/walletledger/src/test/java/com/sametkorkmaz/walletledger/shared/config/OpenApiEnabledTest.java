@@ -1,6 +1,7 @@
 package com.sametkorkmaz.walletledger.shared.config;
 
 import com.sametkorkmaz.walletledger.TestcontainersConfiguration;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -51,5 +52,16 @@ class OpenApiEnabledTest {
 
         assertThat(result).hasStatus(HttpStatus.OK);
         assertThat(result).bodyJson().doesNotHavePath("$.paths['/api/v1/transfers'].post.security");
+    }
+
+    @Test
+    void everyEndpointHasASummary() {
+        MvcTestResult result = mvc.get().uri("/v3/api-docs").exchange();
+
+        assertThat(result).bodyJson().extractingPath("$.paths.*.*").asArray()
+                .isNotEmpty()
+                .allSatisfy(operation -> assertThat(operation)
+                        .asInstanceOf(InstanceOfAssertFactories.MAP)
+                        .containsKey("summary"));
     }
 }
