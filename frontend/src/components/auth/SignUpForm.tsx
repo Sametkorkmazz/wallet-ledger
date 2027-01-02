@@ -1,6 +1,11 @@
+import { ApiError } from "@/api/client";
+import type { SignUpRequest } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import useAuth from "@/hooks/useAuth";
+import { useLogin } from "@/hooks/useLogin";
+import { useSignUp } from "@/hooks/useSignUp";
 import { signUpSchema, type SignUpValues } from "@/schemas/auth";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -16,9 +21,30 @@ export default function SignUpForm() {
   });
 
   const navigate = useNavigate();
-  function onSubmit() {
-    // TODO: call api.signUp(data)
-    navigate("/dashboard");
+  const auth = useAuth();
+  const signUpMutation = useSignUp();
+  const loginMutation = useLogin();
+
+  function onSubmit({ email, password }: SignUpRequest) {
+    signUpMutation.mutate(
+      { email, password },
+      {
+        onSuccess: () => {
+          loginMutation.mutate(
+            { email, password },
+            {
+              onSuccess: ({ accessToken }) => {
+                auth.signIn({ email, accessToken });
+                navigate("/dashboard", { replace: true });
+              },
+              onError: () => {
+                navigate("/login");
+              },
+            },
+          );
+        },
+      },
+    );
   }
 
   return (
@@ -71,9 +97,30 @@ export default function SignUpForm() {
           </p>
         )}
       </div>
-      <Button type="submit" size="lg">
+      {signUpMutation.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {signUpErrorMessage(signUpMutation.error)}
+        </p>
+      )}
+      <Button
+        type="submit"
+        size="lg"
+        disabled={signUpMutation.isPending || loginMutation.isPending}
+      >
         Create account
       </Button>
     </form>
   );
+}
+
+function signUpErrorMessage(error: Error) {
+  if (error instanceof ApiError) {
+    if (error.errorCode === "USERS-409-001") {
+      return "This email is already registered";
+    } else if (error.errorCode === "USERS-422-002") {
+      return "Password must be 10 to 72 characters. Some letters and emoji count as more than one";
+    }
+  }
+
+  return "Something went wrong. Please try again";
 }

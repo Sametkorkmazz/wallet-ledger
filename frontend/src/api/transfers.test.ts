@@ -1,4 +1,5 @@
-import { ApiError, createTransfer } from "@/api/transfers";
+import { ApiError } from "@/api/client";
+import { createTransfer } from "@/api/transfers";
 import type { CreateTransferRequest } from "@/api/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

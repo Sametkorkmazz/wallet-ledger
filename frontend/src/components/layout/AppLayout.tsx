@@ -2,6 +2,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import useAuth from "@/hooks/useAuth";
+import { useQueryClient } from "@tanstack/react-query";
 import { History, LayoutGrid, LogOut, Send, Wallet } from "lucide-react";
 import {
   Link,
@@ -19,7 +20,14 @@ const navClass: (props: NavLinkRenderProps) => string = ({ isActive }) =>
 const container = "mx-auto w-full max-w-7xl px-6";
 
 export default function AppLayout() {
-  const { email } = useAuth();
+  const { session, signOut } = useAuth();
+  const email = session?.email ?? "";
+  const queryClient = useQueryClient();
+
+  function handleSignOut() {
+    signOut();
+    queryClient.clear();
+  }
 
   return (
     <div className="min-h-screen bg-muted/40">
@@ -56,7 +64,7 @@ export default function AppLayout() {
               </AvatarFallback>
             </Avatar>
             <span className="hidden text-sm xl:inline">{email}</span>
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" onClick={handleSignOut}>
               <LogOut />
               <span className="sr-only lg:not-sr-only">Sign out</span>
             </Button>

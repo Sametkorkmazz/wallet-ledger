@@ -1,6 +1,10 @@
+import { ApiError } from "@/api/client";
+import type { LoginRequest } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import useAuth from "@/hooks/useAuth";
+import { useLogin } from "@/hooks/useLogin";
 import { signInSchema, type SignInValues } from "@/schemas/auth";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -16,10 +20,20 @@ export default function SignInForm() {
   });
   const location = useLocation();
   const navigate = useNavigate();
-  function onSubmit() {
-    // TODO: call api.signIn
-    navigate(location.state?.from?.pathname ?? "/dashboard", { replace: true });
+  const mutation = useLogin();
+  const auth = useAuth();
+
+  function onSubmit(values: LoginRequest) {
+    mutation.mutate(values, {
+      onSuccess: ({ accessToken }) => {
+        auth.signIn({ email: values.email, accessToken });
+        navigate(location.state?.from?.pathname ?? "/dashboard", {
+          replace: true,
+        });
+      },
+    });
   }
+
   return (
     <form
       className="flex flex-col gap-5"
@@ -52,9 +66,22 @@ export default function SignInForm() {
           <p className="text-sm text-danger">{errors.password?.message}</p>
         )}
       </div>
-      <Button type="submit" size="lg">
+      {mutation.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {loginErrorMessage(mutation.error)}
+        </p>
+      )}
+      <Button type="submit" size="lg" disabled={mutation.isPending}>
         Sign in
       </Button>
     </form>
   );
+}
+
+function loginErrorMessage(error: Error) {
+  if (error instanceof ApiError && error.errorCode === "USERS-401-001") {
+    return "Email or password is wrong";
+  } else {
+    return "Something went wrong. Please try again";
+  }
 }
