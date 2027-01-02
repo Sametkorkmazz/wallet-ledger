@@ -55,3 +55,21 @@ export type CreateTransferRequest = {
   description: string;
 };
 export type CreateTransferResponse = { entryId: string };
+
+export type LoginRequest = {
+  email: string;
+  password: string;
+};
+
+export type LoginResponse = {
+  accessToken: string;
+};
+
+export type SignUpRequest = {
+  email: string;
+  password: string;
+};
+
+export type SignUpResponse = {
+  userId: string;
+};

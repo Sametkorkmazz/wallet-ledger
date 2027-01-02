@@ -1,3 +1,4 @@
+import { ApiError } from "@/api/client";
 import type {
   CreateTransferRequest,
   CreateTransferResponse,
@@ -30,14 +31,4 @@ export async function createTransfer(
   const response = { entryId: crypto.randomUUID() };
   retries.set(idempotencyKey, response);
   return response;
-}
-
-export class ApiError extends Error {
-  readonly status?: number;
-
-  constructor(message: string, status?: number) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-  }
 }

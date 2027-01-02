@@ -1,6 +1,12 @@
-// TODO: real auth (Dec 7 week)
+import { AuthContext } from "@/lib/auth-context";
+import { useContext } from "react";
+
 const useAuth = () => {
-  return { isAuthenticated: true, email: "demo@example.com" };
+  const auth = useContext(AuthContext);
+  if (auth == null) throw new Error("useAuth must be used inside AuthProvider");
+
+  const { session, signIn, signOut } = auth;
+  return { isAuthenticated: session != null, session, signIn, signOut };
 };
 
 export default useAuth;

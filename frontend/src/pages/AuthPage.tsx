@@ -1,9 +1,7 @@
 import SignInForm from "@/components/auth/SignInForm";
 import SignUpForm from "@/components/auth/SignUpForm";
 import ThemeToggle from "@/components/ThemeToggle";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Check, Wallet } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -86,21 +84,6 @@ export default function AuthPage() {
               <SignUpForm />
             </TabsContent>
           </Tabs>
-
-          <div className="flex items-center gap-3 caption">
-            <Separator className="flex-1" />
-            OR
-            <Separator className="flex-1" />
-          </div>
-
-          <Button
-            variant="outline"
-            size="lg"
-            className="w-full"
-            onClick={() => navigate("/dashboard")}
-          >
-            Try demo account
-          </Button>
         </CardContent>
       </Card>
     </main>

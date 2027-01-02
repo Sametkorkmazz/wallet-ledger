@@ -1,4 +1,4 @@
-import { ApiError } from "@/api/transfers";
+import { ApiError } from "@/api/client";
 import SendResult, { type Outcome } from "@/components/transfer/SendResult";
 import TransferDetailsForm from "@/components/transfer/TransferDetailsForm";
 import TransferProgress from "@/components/transfer/TransferProgress";
